@@ -1,16 +1,15 @@
 # Windows 11 Defender
 
-## ⬇️ [Jetzt herunterladen und installieren](https://github.com/Hyperballpower/Windows-11-Defender/releases/latest/download/Windows11Defender-Setup.exe)
+## ⬇️ [Jetzt herunterladen](https://github.com/Hyperballpower/Windows-11-Defender/releases/latest/download/Windows11Defender-Setup.exe)
 
-Der Link funktioniert, sobald der erste Release-Build durchgelaufen ist. Der Installer ist nicht digital signiert, daher warnt Windows SmartScreen.
+Installer öffnen und dem Assistenten folgen. Er ist nicht signiert, Windows kann warnen.
 
-Zusätzlicher Schutz für Windows 11. Ergänzt Microsoft Defender, ersetzt ihn nicht.
+Ergänzt Microsoft Defender, ersetzt ihn nicht.
 
-## Funktionen
-- Überwachung von Downloads, Desktop und Dokumenten
-- Dateianalyse und Microsoft-Defender-Scan
-- Warnungen, verschlüsselte Quarantäne, Ordnerscan, Protokoll
-- Warnung bei Massenänderungen an Dateien (ohne Blockieren)
-- Anzeige von Netzwerkverbindungen und Autostart-Einträgen (Registry Run)
+## Version 0.3
+Dashboard, Schnell-, Voll-, Ordner-, Datei- und USB-Scan, Download-Überwachung, Signaturprüfung, Quarantäne, Ausnahmen, Systemcheck, Netzwerk- und Autostart-Anzeige, Warnung bei Massenänderungen, Betrieb im Infobereich.
 
-Schutz besteht nur, solange die App läuft.
+Schnell- und Vollscan prüfen Programme, Skripte, Archive und Makrodokumente.
+
+## Noch offen
+Windows-Dienst, Web-Schutz, Prozessblockierung, Updates, geplante Scans, SQLite.
