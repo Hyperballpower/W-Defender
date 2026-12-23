@@ -11,10 +11,12 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <TextBlock x:Name="Status" FontSize="26" FontWeight="SemiBold" Foreground="#4ADE80" Text="Download-Überwachung aktiv"/>
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16">
+    <WrapPanel Grid.Row="1" Margin="0,16">
       <Button Content="Downloads scannen" Click="ScanDownloads"/>
       <Button Content="Ordner wählen …" Click="ScanFolder"/>
-    </StackPanel>
+      <Button Content="Netzwerkverbindungen" Click="ShowNetwork"/>
+      <Button Content="Autostart prüfen" Click="ShowAutostart"/>
+    </WrapPanel>
     <GroupBox Grid.Row="2" Header="Verlauf" Foreground="#E6EAF2">
       <ListBox x:Name="Log"/>
     </GroupBox>

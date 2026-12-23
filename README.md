@@ -1,24 +1,16 @@
 # Windows 11 Defender
 
-Zusätzlicher Download-Schutz für Windows 11 (C#/.NET 8, WPF). Ergänzt Microsoft Defender, ersetzt ihn nicht.
+## ⬇️ [Jetzt herunterladen und installieren](https://github.com/Hyperballpower/Windows-11-Defender/releases/latest/download/Windows11Defender-Setup.exe)
 
-## Phase 1
-- Überwachung von Downloads, Desktop und Dokumente
-- Analyse: SHA-256, Dateiaufbau, Endung, Internet-Herkunft, Herausgeber, EICAR-Testsignatur
-- Scan durch Microsoft Defender (MpCmdRun)
-- Warnungen, verschlüsselte Quarantäne (AES-GCM, Schlüssel per DPAPI), Ordnerscan, Protokoll
+Der Link funktioniert, sobald der erste Release-Build durchgelaufen ist. Der Installer ist nicht digital signiert, daher warnt Windows SmartScreen.
 
-## Noch NICHT umgesetzt
-Windows-Dienst, Tray-Symbol, Ransomware-, Web- und Netzwerkschutz, Prozessübersicht, Updates, geplante Scans, Ausnahmen, SQLite, Installer.
+Zusätzlicher Schutz für Windows 11. Ergänzt Microsoft Defender, ersetzt ihn nicht.
 
-## Grenzen
-- Schutz nur, solange die App läuft (auch minimiert). Sie blockiert Programmstarts nicht systemweit.
-- Der Herausgeber wird angezeigt, die Signatur aber nicht auf Gültigkeit geprüft.
-- „Unauffällig“ heißt nicht „garantiert sicher“.
+## Funktionen
+- Überwachung von Downloads, Desktop und Dokumenten
+- Dateianalyse und Microsoft-Defender-Scan
+- Warnungen, verschlüsselte Quarantäne, Ordnerscan, Protokoll
+- Warnung bei Massenänderungen an Dateien (ohne Blockieren)
+- Anzeige von Netzwerkverbindungen und Autostart-Einträgen (Registry Run)
 
-## Bauen
-Mit .NET 8 SDK unter Windows:
-
-`dotnet publish src -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o dist`
-
-Zum Testen nur die EICAR-Testdatei (eicar.org) verwenden, niemals echte Malware.
+Schutz besteht nur, solange die App läuft.
