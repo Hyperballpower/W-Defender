@@ -20,6 +20,7 @@ public partial class MainWindow
         UpdateCards();
         BuildTools();
         BuildHelp();
+        BuildMore();
     }
 
     // macht aus den Zeilen "Name: Wert" einzelne Karten
