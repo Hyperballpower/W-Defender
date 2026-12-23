@@ -50,7 +50,7 @@ public partial class MainWindow
         var button = new Button { Content = "Link prüfen", HorizontalAlignment = HorizontalAlignment.Left };
         button.Click += (_, _) =>
         {
-            var reasons = CheckLink(input.Text.Trim());
+            var reasons = LinkCheck.Check(input.Text.Trim());
             output.Text = reasons.Count == 0 ? "Keine typischen Warnzeichen gefunden. Das ist keine Garantie, dass die Seite sicher ist." : "Vorsicht:\n• " + string.Join("\n• ", reasons);
             output.Foreground = Paint(reasons.Count == 0 ? "#22A866" : "#FBBF24");
         };
@@ -67,6 +67,21 @@ public partial class MainWindow
         var settings = Tabs.Items[Tabs.Items.Count - 2];
         Tabs.Items.Remove(settings);
         Tabs.Items.Add(settings);
+
+        // Dateien und Ordner per Ziehen ins Fenster prüfen
+        AllowDrop = true;
+        Drop += async (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is not string[] items) return;
+            var folders = items.Where(Directory.Exists).ToList();
+            if (folders.Count > 0) await ScanAsync(folders, false);
+            var files = items.Where(File.Exists).ToList();
+            if (files.Count == 0) return;
+            int before = _threats + _warnings, failed = 0;
+            foreach (var file in files)
+                if (!await CheckAsync(file, true)) failed++;
+            MessageBox.Show(this, $"{files.Count - failed} Datei(en) geprüft, {_threats + _warnings - before} mit Fund, {failed} nicht prüfbar.");
+        };
 
         _pids = Process.GetProcesses().Select(p => p.Id).ToHashSet();
         _guardTimer.Tick += async (_, _) =>
@@ -151,25 +166,5 @@ public partial class MainWindow
             }
         }
         foreach (var process in processes) process.Dispose();
-    }
-
-    // einfache Warnzeichen, keine Datenbank bekannter Phishing-Seiten
-    static List<string> CheckLink(string text)
-    {
-        var reasons = new List<string>();
-        if (!Uri.TryCreate(text.Contains("://") ? text : "https://" + text, UriKind.Absolute, out var uri) || !uri.Host.Contains('.'))
-            return new() { "Das ist keine gültige Internetadresse" };
-        var host = uri.IdnHost.ToLowerInvariant();
-        var parts = host.Split('.');
-        if (uri.Scheme == "http") reasons.Add("Verbindung ist unverschlüsselt (http)");
-        if (uri.HostNameType != UriHostNameType.Dns) reasons.Add("IP-Adresse statt Name");
-        if (host.Contains("xn--")) reasons.Add("Sonderzeichen im Namen, mögliche Nachahmung");
-        if (uri.UserInfo != "") reasons.Add("Ein @ verschleiert das wahre Ziel");
-        if (parts.Length > 4) reasons.Add("Auffallend viele Unterdomänen");
-        if (host is "bit.ly" or "tinyurl.com" or "t.co" or "is.gd") reasons.Add("Kurzlink, das Ziel ist verborgen");
-        foreach (var brand in new[] { "roblox", "discord", "paypal", "amazon", "microsoft", "google", "steam", "apple" })
-            if (host.Contains(brand) && parts[^2] != brand) reasons.Add($"Enthält '{brand}', die Hauptadresse ist aber {parts[^2]}.{parts[^1]}");
-        if (new[] { ".exe", ".scr", ".msi", ".bat", ".zip" }.Any(x => uri.AbsolutePath.EndsWith(x, StringComparison.OrdinalIgnoreCase))) reasons.Add("Link lädt direkt ein Programm oder Archiv herunter");
-        return reasons;
     }
 }
