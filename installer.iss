@@ -1,6 +1,7 @@
 [Setup]
 AppName=Windows 11 Defender
-AppVersion=0.2
+AppVersion=0.4
+AppMutex=Windows11Defender
 DefaultDirName={autopf}\Windows11Defender
 PrivilegesRequired=lowest
 OutputDir=out

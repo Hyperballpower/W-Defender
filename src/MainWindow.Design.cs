@@ -18,6 +18,7 @@ public partial class MainWindow
         DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref dark, sizeof(int));
         DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(Stats, (_, _) => UpdateCards());
         UpdateCards();
+        BuildTools();
     }
 
     // macht aus den Zeilen "Name: Wert" einzelne Karten
