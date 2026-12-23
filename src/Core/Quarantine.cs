@@ -38,15 +38,35 @@ public static class Quarantine
         var item = new QuarantineItem(Guid.NewGuid().ToString("N"), result.Path, DateTime.Now, string.Join("; ", result.Findings), result.Sha256);
         File.WriteAllBytes(Path.Combine(Store, item.Id + ".bin"), nonce.Concat(tag).Concat(cipher).ToArray());
         File.WriteAllText(Path.Combine(Store, item.Id + ".json"), JsonSerializer.Serialize(item));
-        File.Delete(result.Path);
+        try
+        {
+            // schreibgeschützte Dateien ließen sich sonst nicht entfernen
+            File.SetAttributes(result.Path, FileAttributes.Normal);
+            File.Delete(result.Path);
+        }
+        catch
+        {
+            // Original bleibt: keinen falschen Quarantäne-Eintrag behalten
+            Delete(item);
+            throw;
+        }
     }
 
     public static IEnumerable<QuarantineItem> List()
     {
         Directory.CreateDirectory(Store);
-        return Directory.GetFiles(Store, "*.json")
-            .Select(f => JsonSerializer.Deserialize<QuarantineItem>(File.ReadAllText(f))!)
-            .OrderByDescending(i => i.Date);
+        var items = new List<QuarantineItem>();
+        foreach (var file in Directory.GetFiles(Store, "*.json"))
+        {
+            // eine beschädigte Datei darf den Programmstart nicht verhindern
+            try
+            {
+                if (JsonSerializer.Deserialize<QuarantineItem>(File.ReadAllText(file)) is { } item) items.Add(item);
+            }
+            catch (JsonException) { }
+            catch (IOException) { }
+        }
+        return items.OrderByDescending(i => i.Date);
     }
 
     public static void Restore(QuarantineItem item)
@@ -54,6 +74,7 @@ public static class Quarantine
         var data = File.ReadAllBytes(Path.Combine(Store, item.Id + ".bin"));
         var plain = new byte[data.Length - 28];
         using (var aes = new AesGcm(Key(), 16)) aes.Decrypt(data.AsSpan(0, 12), data.AsSpan(28), data.AsSpan(12, 16), plain);
+        Directory.CreateDirectory(Path.GetDirectoryName(item.OriginalPath)!);
         using (var target = new FileStream(item.OriginalPath, FileMode.CreateNew)) target.Write(plain);
         Delete(item);
     }

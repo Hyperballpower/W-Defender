@@ -41,7 +41,9 @@ public sealed class DownloadMonitor : IDisposable
                 await Task.Delay(1000);
                 try
                 {
-                    using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)) { }
+                    using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+                    // leere Platzhalter (z. B. von Browsern) sind noch kein fertiger Download
+                    if (stream.Length == 0) continue;
                 }
                 catch (IOException) { continue; }
                 catch (UnauthorizedAccessException) { continue; }

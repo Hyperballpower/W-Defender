@@ -82,6 +82,8 @@ public partial class MainWindow
     // Sicherheitsring, 7-Tage-Diagramm und Speicherplatz
     void DrawVisuals()
     {
+        // während eines Scans nicht bei jeder Datei neu zeichnen (bremst stark)
+        if (_scan is not null) return;
         const string firewall = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\PublicProfile";
         (string Name, bool Ok)[] checks =
         {
