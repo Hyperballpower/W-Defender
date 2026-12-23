@@ -21,6 +21,7 @@ public partial class MainWindow
         BuildTools();
         BuildHelp();
         BuildMore();
+        BuildGuard();
     }
 
     // macht aus den Zeilen "Name: Wert" einzelne Karten
