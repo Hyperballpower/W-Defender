@@ -19,6 +19,7 @@ public partial class MainWindow
         DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(Stats, (_, _) => UpdateCards());
         UpdateCards();
         BuildTools();
+        BuildHelp();
     }
 
     // macht aus den Zeilen "Name: Wert" einzelne Karten
