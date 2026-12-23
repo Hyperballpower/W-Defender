@@ -1,0 +1,101 @@
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+
+namespace Windows11Defender.Core;
+
+public enum Verdict { Unauffaellig, Verdaechtig, Bedrohung }
+
+public record ScanResult(string Path, Verdict Verdict, string Sha256, List<string> Findings);
+
+public static class FileAnalyzer
+{
+    // SHA-256 der harmlosen EICAR-Testdatei
+    const string Eicar = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f";
+    static readonly string[] Runnable = { ".exe", ".dll", ".scr", ".com", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".jse", ".wsf", ".hta", ".lnk" };
+    static readonly string[] Harmless = { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".jpg", ".jpeg", ".png", ".mp4" };
+
+    public static async Task<ScanResult> AnalyzeAsync(string path)
+    {
+        var findings = new List<string>();
+        string hash;
+        var head = new byte[2];
+        await using (var stream = File.OpenRead(path))
+        {
+            var read = await stream.ReadAsync(head);
+            stream.Position = 0;
+            hash = Convert.ToHexString(await SHA256.HashDataAsync(stream)).ToLowerInvariant();
+            if (read < 2) head = new byte[2];
+        }
+
+        if (hash == Eicar)
+            return new(path, Verdict.Bedrohung, hash, new() { "EICAR-Testsignatur erkannt" });
+
+        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        var inner = System.IO.Path.GetExtension(System.IO.Path.GetFileNameWithoutExtension(path)).ToLowerInvariant();
+        var isProgram = head[0] == 'M' && head[1] == 'Z';
+        var suspicious = false;
+
+        if (isProgram && ext is not (".exe" or ".dll" or ".scr" or ".com" or ".sys" or ".cpl" or ".ocx"))
+        {
+            findings.Add($"Ist ein Windows-Programm, trägt aber die Endung '{ext}'");
+            suspicious = true;
+        }
+        if (Runnable.Contains(ext) && Harmless.Contains(inner))
+        {
+            findings.Add($"Doppelte Dateiendung ({inner}{ext})");
+            suspicious = true;
+        }
+
+        var fromInternet = IsFromInternet(path);
+        if (fromInternet) findings.Add("Aus dem Internet heruntergeladen");
+
+        if (Runnable.Contains(ext) || isProgram)
+        {
+            var publisher = Publisher(path);
+            findings.Add(publisher is null ? "Kein eingebetteter Herausgeber gefunden" : $"Herausgeber (ungeprüft): {publisher}");
+            if (publisher is null && fromInternet) suspicious = true;
+        }
+
+        var defender = await DefenderDetectsAsync(path);
+        if (defender == true)
+        {
+            findings.Add("Microsoft Defender meldet eine Bedrohung");
+            return new(path, Verdict.Bedrohung, hash, findings);
+        }
+        if (defender is null) findings.Add("Defender-Scan nicht verfügbar");
+
+        return new(path, suspicious ? Verdict.Verdaechtig : Verdict.Unauffaellig, hash, findings);
+    }
+
+    static bool IsFromInternet(string path)
+    {
+        try { return File.ReadAllText(path + ":Zone.Identifier").Contains("ZoneId=3"); }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    static string? Publisher(string path)
+    {
+        try { return X509Certificate.CreateFromSignedFile(path).Subject; }
+        catch (CryptographicException) { return null; }
+    }
+
+    // true = Fund, false = kein Fund, null = Scan nicht möglich
+    static async Task<bool?> DefenderDetectsAsync(string path)
+    {
+        var exe = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Windows Defender", "MpCmdRun.exe");
+        if (!File.Exists(exe)) return null;
+
+        var info = new ProcessStartInfo(exe) { RedirectStandardOutput = true, CreateNoWindow = true, UseShellExecute = false };
+        foreach (var arg in new[] { "-Scan", "-ScanType", "3", "-File", path, "-DisableRemediation" }) info.ArgumentList.Add(arg);
+
+        using var process = Process.Start(info);
+        if (process is null) return null;
+        var output = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        if (process.ExitCode == 0) return false;
+        return process.ExitCode == 2 && output.Contains("Threat") ? true : null;
+    }
+}
