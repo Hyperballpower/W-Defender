@@ -16,6 +16,8 @@ public partial class MainWindow
         base.OnSourceInitialized(e);
         var dark = 1;
         DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref dark, sizeof(int));
+        // Symbol neben der Uhr = Icon der exe
+        _tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(Stats, (_, _) => UpdateCards());
         UpdateCards();
         BuildTools();

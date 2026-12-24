@@ -12,4 +12,15 @@
     <Using Remove="System.Drawing" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
+
+  <!-- Liegt ein PNG in assets, wird es zum App-Icon -->
+  <Target Name="MakeIcon" BeforeTargets="BeforeBuild;CoreCompile">
+    <ItemGroup>
+      <IconSource Include="$(MSBuildProjectDirectory)\..\assets\*.png" />
+    </ItemGroup>
+    <Exec Condition="'@(IconSource)' != ''" Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\assets\make-icon.ps1&quot;" />
+    <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)\..\assets\app.ico')">
+      <ApplicationIcon>$(MSBuildProjectDirectory)\..\assets\app.ico</ApplicationIcon>
+    </PropertyGroup>
+  </Target>
 </Project>

@@ -15,6 +15,9 @@ WizardStyle=modern
 #endif
 WizardImageFile=assets\wizard.bmp
 WizardSmallImageFile=assets\small.bmp
+#if FileExists(AddBackslash(SourcePath) + "assets/app.ico")
+SetupIconFile=assets\app.ico
+#endif
 DisableWelcomePage=no
 DisableProgramGroupPage=yes
 DisableDirPage=yes
