@@ -7,15 +7,19 @@ namespace Windows11Defender;
 public partial class App : System.Windows.Application
 {
     Mutex? _single;
+    EventWaitHandle? _show;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         _single = new Mutex(true, "Windows11Defender", out var first);
+        _show = new EventWaitHandle(false, EventResetMode.AutoReset, "Windows11Defender.Show");
         if (!first)
         {
-            MessageBox.Show("Die App läuft bereits (Symbol neben der Uhr).");
+            // die schon laufende App nach vorne holen
+            _show.Set();
             Environment.Exit(0);
         }
+        ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, -1, false);
         DispatcherUnhandledException += (_, args) =>
         {
             Directory.CreateDirectory(Quarantine.Root);
@@ -24,5 +28,16 @@ public partial class App : System.Windows.Application
             args.Handled = true;
         };
         base.OnStartup(e);
+    }
+
+    void ShowWindow()
+    {
+        if (MainWindow is not { } window) return;
+        window.Show();
+        window.WindowState = WindowState.Normal;
+        window.Activate();
+        var top = window.Topmost;
+        window.Topmost = true;
+        window.Topmost = top;
     }
 }
