@@ -47,6 +47,8 @@ public partial class MainWindow : Window
 
     void Notify(string text) => _tray.ShowBalloonTip(5000, "Windows 11 Defender", text, System.Windows.Forms.ToolTipIcon.Warning);
 
+    void Info(string text) => MessageBox.Show(this, text, "Windows 11 Defender", MessageBoxButton.OK, MessageBoxImage.Information);
+
     void StartMonitor() => _monitor = new DownloadMonitor(path => Dispatcher.InvokeAsync(() => CheckAsync(path, true)).Task.Unwrap());
 
     void ToggleLive(object sender, RoutedEventArgs e)
@@ -102,7 +104,8 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "Die Datei wurde in Quarantäne verschoben.\n\n" + details, "SICHERHEITSWARNUNG", MessageBoxButton.OK, MessageBoxImage.Error);
         else if (Confirm(details + "\n\nIn Quarantäne verschieben? Bei 'Nein' bleibt die Datei liegen. Sie ist NICHT als sicher bestätigt.") && File.Exists(path))
         {
-            Quarantine.Add(result);
+            try { Quarantine.Add(result); }
+            catch (Exception ex) { Info("Isolieren fehlgeschlagen: " + ex.Message); }
             Refresh();
         }
         return true;
@@ -112,8 +115,14 @@ public partial class MainWindow : Window
     {
         var line = $"{DateTime.Now:g}  {text}";
         Log.Items.Insert(0, line);
-        Directory.CreateDirectory(Quarantine.Root);
-        File.AppendAllText(Path.Combine(Quarantine.Root, "verlauf.log"), line + Environment.NewLine);
+        // ein gesperrtes Protokoll darf keine Prüfung abbrechen
+        try
+        {
+            Directory.CreateDirectory(Quarantine.Root);
+            File.AppendAllText(Path.Combine(Quarantine.Root, "verlauf.log"), line + Environment.NewLine);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     void Refresh()
@@ -131,7 +140,7 @@ public partial class MainWindow : Window
 
     async Task ScanAsync(IEnumerable<string> roots, bool riskyOnly)
     {
-        if (_scan is not null) return;
+        if (_scan is not null) { Info("Es läuft bereits ein Scan."); return; }
         _scan = new CancellationTokenSource();
         var token = _scan.Token;
         Tabs.SelectedIndex = 1;
@@ -147,6 +156,7 @@ public partial class MainWindow : Window
                 .ToList());
             var watch = Stopwatch.StartNew();
             int failed = 0, before = _threats, warned = _warnings;
+            Progress.Value = 0;
             Progress.Maximum = Math.Max(files.Count, 1);
             for (var i = 0; i < files.Count && !token.IsCancellationRequested; i++)
             {
@@ -156,7 +166,8 @@ public partial class MainWindow : Window
                 Progress.Value = i + 1;
             }
             _lastScan = $"{DateTime.Now:g}{(token.IsCancellationRequested ? " (abgebrochen)" : "")}";
-            ScanInfo.Text = $"Scan {(token.IsCancellationRequested ? "abgebrochen" : "beendet")}. Bedrohungen: {_threats - before}, Warnungen: {_warnings - warned} (siehe Verlauf), nicht prüfbar: {failed}.";
+            ScanInfo.Text = files.Count == 0 ? "Keine passenden Dateien zum Prüfen gefunden."
+                : $"Scan {(token.IsCancellationRequested ? "abgebrochen" : "beendet")}. Bedrohungen: {_threats - before}, Warnungen: {_warnings - warned} (siehe Verlauf), nicht prüfbar: {failed}.";
             Write(ScanInfo.Text);
         }
         finally
@@ -172,7 +183,12 @@ public partial class MainWindow : Window
     async void QuickScan(object s, RoutedEventArgs e) => await ScanAsync(new[] { Downloads, Path.GetTempPath(), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.Startup) }, true);
     async void FullScan(object s, RoutedEventArgs e) => await ScanAsync(new[] { @"C:\" }, true);
     async void ScanDownloads(object s, RoutedEventArgs e) => await ScanAsync(new[] { Downloads }, false);
-    async void ScanUsb(object s, RoutedEventArgs e) => await ScanAsync(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Removable && d.IsReady).Select(d => d.RootDirectory.FullName).ToList(), false);
+    async void ScanUsb(object s, RoutedEventArgs e)
+    {
+        var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Removable && d.IsReady).Select(d => d.RootDirectory.FullName).ToList();
+        if (drives.Count == 0) Info("Kein USB-Laufwerk gefunden.");
+        else await ScanAsync(drives, false);
+    }
     async void ScanFolder(object s, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog();
@@ -181,8 +197,11 @@ public partial class MainWindow : Window
     async void ScanFile(object s, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog();
-        if (dialog.ShowDialog(this) == true) await CheckAsync(dialog.FileName, true);
-        Tabs.SelectedIndex = 3;
+        if (dialog.ShowDialog(this) != true) return;
+        if (Excluded(dialog.FileName)) { Info("Diese Datei liegt in einem ausgeschlossenen Ordner und wurde nicht geprüft."); return; }
+        var before = _threats + _warnings;
+        if (!await CheckAsync(dialog.FileName, true)) Info("Die Datei konnte nicht geprüft werden. Details stehen im Verlauf.");
+        else if (_threats + _warnings == before) Info("Keine Auffälligkeiten gefunden. Das ist keine Garantie, dass die Datei sicher ist.");
     }
     void Cancel(object s, RoutedEventArgs e) => _scan?.Cancel();
 
@@ -197,9 +216,13 @@ public partial class MainWindow : Window
     void Restore(object s, RoutedEventArgs e)
     {
         if (Items.SelectedItem is not QuarantineItem item || !Confirm("Diese Datei kann gefährlich sein. Wirklich wiederherstellen?")) return;
-        _allowed.Add(item.Sha256);
-        Quarantine.Restore(item);
-        Write($"Wiederhergestellt: {item.OriginalPath}");
+        try
+        {
+            _allowed.Add(item.Sha256);
+            Quarantine.Restore(item);
+            Write($"Wiederhergestellt: {item.OriginalPath}");
+        }
+        catch (Exception ex) { Info("Wiederherstellen fehlgeschlagen: " + ex.Message); }
         Refresh();
     }
 

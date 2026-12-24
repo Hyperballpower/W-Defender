@@ -31,7 +31,7 @@ public partial class MainWindow
         Title = "Windows 11 Defender 0.4";
 
         var top = new StackPanel();
-        top.Children.Add(new TextBlock { Text = "Werkzeuge · Version 0.4", Style = (Style)FindResource("H") });
+        top.Children.Add(new TextBlock { Text = "Werkzeuge", Style = (Style)FindResource("H") });
         var daily = new CheckBox { Content = "Täglicher Schnellscan (solange die App läuft)", IsChecked = File.Exists(DailyFile), Margin = new Thickness(0, 0, 0, 16) };
         daily.Click += (_, _) =>
         {
@@ -59,7 +59,7 @@ public partial class MainWindow
         DockPanel.SetDock(top, Dock.Top);
         panel.Children.Add(top);
         panel.Children.Add(_processes);
-        Tabs.Items.Add(new TabItem { Header = "🛠  Werkzeuge", Content = panel });
+        Tabs.Items.Add(new TabItem { Header = "Werkzeuge", Content = panel });
 
         _drives = Removable();
         _timer.Tick += async (_, _) => await Tick();
@@ -115,10 +115,15 @@ public partial class MainWindow
 
     async Task EndProcess()
     {
-        if (_processes.SelectedItem is not Running item || !Confirm($"{item.Name} beenden? Nicht gespeicherte Daten gehen verloren.")) return;
-        using var process = Process.GetProcessById(item.Id);
-        process.Kill();
-        Write($"Prozess beendet: {item.Name} ({item.Path})");
+        if (_processes.SelectedItem is not Running item) { Info("Wähle zuerst einen Prozess aus der Liste."); return; }
+        if (!Confirm($"{item.Name} beenden? Nicht gespeicherte Daten gehen verloren.")) return;
+        try
+        {
+            using var process = Process.GetProcessById(item.Id);
+            process.Kill();
+            Write($"Prozess beendet: {item.Name} ({item.Path})");
+        }
+        catch (Exception ex) { Info("Beenden nicht möglich: " + ex.Message); }
         await Task.Delay(500);
         await LoadProcesses();
     }
@@ -134,6 +139,7 @@ public partial class MainWindow
             OpenShell("https://www.virustotal.com/gui/file/" + hash);
     }
 
+    // vergleicht das Veröffentlichungsdatum mit dem Baudatum der installierten exe
     async Task CheckUpdate()
     {
         try
@@ -142,10 +148,12 @@ public partial class MainWindow
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Windows11Defender");
             using var json = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/Hyperballpower/Windows-11-Defender/releases/latest"));
             var tag = json.RootElement.GetProperty("tag_name").GetString();
-            if (Confirm($"Neueste Veröffentlichung: {tag}\nDeine App: 0.4\n\nDownload-Seite öffnen?"))
+            var published = json.RootElement.GetProperty("published_at").GetDateTime().ToUniversalTime();
+            if (published <= File.GetLastWriteTimeUtc(Environment.ProcessPath!).AddMinutes(3)) Info($"Du hast die neueste Version ({tag}).");
+            else if (Confirm($"Neue Version {tag} verfügbar. Download-Seite öffnen?"))
                 OpenShell("https://github.com/Hyperballpower/Windows-11-Defender/releases/latest");
         }
-        catch (HttpRequestException ex) { MessageBox.Show(this, "Update-Prüfung fehlgeschlagen: " + ex.Message); }
+        catch (Exception ex) { Info("Update-Prüfung fehlgeschlagen: " + ex.Message); }
     }
 
     static void OpenShell(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
