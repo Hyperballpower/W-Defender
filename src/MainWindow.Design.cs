@@ -27,6 +27,10 @@ public partial class MainWindow
         BuildHelp();
         BuildMore();
         BuildGuard();
+        // TabItems erben sonst schwarze Systemschrift
+        foreach (TabItem tab in Tabs.Items) tab.Foreground = Paint("#E8ECF6");
+        // Status erst jetzt richtig: die Überwachung läuft bereits
+        Refresh();
         ColorIcons();
         ShowLogo();
         Title = "W Defender";
