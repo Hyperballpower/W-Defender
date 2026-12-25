@@ -1,6 +1,6 @@
 # W Defender
 
-## ⬇️ [Jetzt herunterladen](https://github.com/Hyperballpower/W-Defender/releases/latest/download/Windows11Defender-Setup.exe)
+## ⬇️ [Jetzt herunterladen](https://github.com/Hyperballpower/W-Defender/releases/latest/download/W-Defender-Setup.exe)
 
 Für Windows 10 und 11 (64-Bit). Der Installer ist nicht signiert, Windows kann warnen.
 

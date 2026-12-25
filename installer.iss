@@ -10,7 +10,7 @@ MinVersion=10.0
 DefaultDirName={autopf}\Windows11Defender
 PrivilegesRequired=lowest
 OutputDir=out
-OutputBaseFilename=Windows11Defender-Setup
+OutputBaseFilename=W-Defender-Setup
 #if Ver >= EncodeVer(6,6,0)
 WizardStyle=modern dark
 #else
