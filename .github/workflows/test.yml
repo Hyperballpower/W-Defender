@@ -1,0 +1,17 @@
+name: App-Test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet publish src -c Release -r win-x64 --self-contained -o dist
+      - run: ./tests/screenshot.ps1
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
