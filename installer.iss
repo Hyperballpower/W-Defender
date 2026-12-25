@@ -16,6 +16,7 @@ WizardStyle=modern dark
 #else
 WizardStyle=modern
 #endif
+WizardSizePercent=125
 WizardImageFile=assets\wizard.bmp
 WizardSmallImageFile=assets\small.bmp
 #if FileExists(AddBackslash(SourcePath) + "assets/app.ico")
@@ -32,12 +33,20 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [Messages]
 de.WelcomeLabel1=Willkommen bei W Defender
-de.WelcomeLabel2=Zusätzlicher Schutz für deinen PC:%n%n• Überwachung neuer Downloads%n• Virenscans mit Quarantäne%n• Prozess- und Autostart-Übersicht%n%nMicrosoft Defender bleibt aktiv und sollte eingeschaltet bleiben.
-de.FinishedHeadingLabel=Alles bereit!
+de.WelcomeLabel2=In wenigen Sekunden ist dein zusätzlicher Schutz eingerichtet.%n%nMicrosoft Defender bleibt aktiv und sollte eingeschaltet bleiben.%n%nKlicke auf „Weiter“, um zu beginnen.
+de.WizardSelectTasks=Deine Auswahl
+de.SelectTasksDesc=Wie möchtest du W Defender nutzen?
+de.SelectTasksLabel2=Wähle die gewünschten Optionen aus.
+de.WizardReady=Alles bereit
+de.ReadyLabel1=W Defender kann jetzt installiert werden.
+de.WizardInstalling=Installation läuft
+de.InstallingLabel=Dein Schutz wird eingerichtet …
+de.FinishedHeadingLabel=Fertig, du bist startklar!
+de.FinishedLabel=W Defender wurde installiert. Das Schild-Symbol neben der Uhr zeigt, dass die App läuft.
 
 [Tasks]
 Name: desktop; Description: "Verknüpfung auf dem Desktop erstellen"
-Name: autostart; Description: "Beim Anmelden automatisch starten (empfohlen für dauerhaften Schutz)"
+Name: autostart; Description: "Beim Anmelden automatisch starten (empfohlen)"
 
 [InstallDelete]
 Type: files; Name: "{autoprograms}\Windows 11 Defender.lnk"
