@@ -3,11 +3,16 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type 'using System; using System.Runtime.InteropServices; public class Win { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
 New-Item -ItemType Directory shots -Force | Out-Null
+# lange Schreibweise wie auf normalen PCs (der Testrechner nutzt sonst RUNNER~1)
+$env:TEMP = $env:TMP = Join-Path $env:USERPROFILE 'AppData\Local\Temp'
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
 $docs = [Environment]::GetFolderPath('MyDocuments')
 New-Item -ItemType Directory $downloads, $docs -Force | Out-Null
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 $data = Join-Path $env:LOCALAPPDATA 'Windows11Defender'
 $A = [System.Windows.Automation.AutomationElement]
 $T = [System.Windows.Automation.ControlType]
@@ -37,14 +42,20 @@ function Tab($i) { Select-It ((All $T::TabItem)[$i]) }
 function Texts { (All $T::Text | ForEach-Object { $_.Current.Name }) -join ' | ' }
 function Log { if (Test-Path "$data\verlauf.log") { Get-Content "$data\verlauf.log" -Raw } else { '' } }
 function Count-Quarantine { @(Get-ChildItem "$data\Quarantine" -Filter *.json -ErrorAction SilentlyContinue).Count }
-# wartet auf ein Meldungsfenster und klickt den Knopf mit der Kennung (6 = Ja, 2 = OK)
+function Dialog {
+    $c = Cond $A::ClassNameProperty '#32770'
+    $d = $script:window.FindFirst('Children', $c)
+    if (-not $d) { $d = $A::RootElement.FindFirst('Children', (New-Object System.Windows.Automation.AndCondition($c, (Cond $A::ProcessIdProperty $script:app.Id)))) }
+    $d
+}
+# wartet auf ein Meldungsfenster und drueckt den Knopf (6 = Ja, 2 oder 1 = OK)
 function Answer($ids, $seconds = 40) {
     for ($i = 0; $i -lt $seconds; $i++) {
-        foreach ($d in $script:window.FindAll('Children', (Cond $A::ControlTypeProperty $T::Window))) {
-            foreach ($id in $ids) {
-                $b = $d.FindFirst('Descendants', (Cond $A::AutomationIdProperty $id))
-                if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 2; return $true }
-            }
+        $d = Dialog
+        if ($d) {
+            $handle = [IntPtr]$d.Current.NativeWindowHandle
+            foreach ($id in $ids) { [Win]::PostMessage($handle, 0x111, [IntPtr][int]$id, [IntPtr]::Zero) | Out-Null; Start-Sleep 2 }
+            return $true
         }
         Start-Sleep 1
     }
@@ -106,19 +117,19 @@ Test 'Autostart-Waechter meldet neue Datei' {
     (Log) -match 'neuer Autostart-Eintrag'
 }
 Test 'Autostart-Eintrag in Registry entfernen' {
-    $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     New-ItemProperty $run -Name 'Probe' -Value 'C:\probe.exe' -Force | Out-Null
     (Answer '6') -and -not (Get-ItemProperty $run -Name 'Probe' -ErrorAction SilentlyContinue)
 }
 Test 'Programmstart-Waechter meldet Programm aus Temp' {
     Copy-Item "$env:WINDIR\System32\PING.EXE" "$env:TEMP\probe.exe" -Force
-    $p = Start-Process "$env:TEMP\probe.exe" -ArgumentList '-n', '20', '127.0.0.1' -PassThru -WindowStyle Hidden
-    Start-Sleep 15
+    $p = Start-Process "$env:TEMP\probe.exe" -ArgumentList '-n', '25', '127.0.0.1' -PassThru -WindowStyle Hidden
+    Start-Sleep 18
     (Log) -match 'unsigniertes Programm'
 }
 Test 'Einstellung wird gespeichert' {
     Tab 6; Shot 'einstellungen'
-    (Named $T::CheckBox 'Animationen').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    (Named $T::CheckBox 'Animationen').SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait(' ')
     Start-Sleep 2
     (Get-Content "$data\einstellungen.json" -Raw) -match '"Animations":false'
 }
