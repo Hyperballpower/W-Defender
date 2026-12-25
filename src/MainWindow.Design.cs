@@ -29,6 +29,8 @@ public partial class MainWindow
         BuildGuard();
         ColorIcons();
         ShowLogo();
+        Title = "W Defender";
+        _tray.Text = "W Defender";
         SharpenText();
         DependencyPropertyDescriptor.FromProperty(FrameworkElement.LayoutTransformProperty, typeof(TabControl)).AddValueChanged(Tabs, (_, _) => SharpenText());
     }
@@ -54,9 +56,12 @@ public partial class MainWindow
         }
     }
 
-    // ersetzt das Schild oben in der Seitenleiste durch das eigene Logo
+    // Name und eigenes Logo oben in der Seitenleiste
     void ShowLogo()
     {
+        Tabs.ApplyTemplate();
+        if (Find(Tabs, "Defender") is not { Parent: StackPanel brand } name) return;
+        name.Text = "W Defender";
         try
         {
             var source = new BitmapImage(new Uri("pack://application:,,,/logo.png"));
@@ -64,12 +69,8 @@ public partial class MainWindow
             var cropped = new CroppedBitmap(source, new Int32Rect((int)(w * 0.0646), (int)(h * 0.0574), (int)(w * 0.8708), (int)(h * 0.874)));
             var image = new Image { Source = cropped, Width = 44, Height = 44, Margin = new Thickness(0, 0, 12, 0), Clip = new RectangleGeometry(new Rect(0, 0, 44, 44), 10, 10) };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-            Tabs.ApplyTemplate();
-            if (Find(Tabs, "Defender")?.Parent is StackPanel brand)
-            {
-                brand.Children.RemoveAt(0);
-                brand.Children.Insert(0, image);
-            }
+            brand.Children.RemoveAt(0);
+            brand.Children.Insert(0, image);
         }
         catch (IOException) { } // ohne Logo bleibt das Schild-Symbol
     }

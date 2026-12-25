@@ -33,7 +33,7 @@ function New-Art([int]$w, [int]$h, [string]$file, [bool]$big) {
         $font = [System.Drawing.Font]::new('Segoe UI', [single]($w * 0.09), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
         $format = [System.Drawing.StringFormat]::new()
         $format.Alignment = 'Center'
-        $g.DrawString("Windows 11`nDefender", $font, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new(0, $h * 0.62, $w, $h * 0.3), $format)
+        $g.DrawString("W Defender", $font, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new(0, $h * 0.62, $w, $h * 0.3), $format)
     }
 
     $g.Dispose()

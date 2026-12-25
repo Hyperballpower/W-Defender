@@ -1,16 +1,10 @@
-# Windows 11 Defender 0.4
+# W Defender
 
 ## ⬇️ [Jetzt herunterladen](https://github.com/Hyperballpower/Windows-11-Defender/releases/latest/download/Windows11Defender-Setup.exe)
 
-Installer öffnen und dem Assistenten folgen. Er ist nicht signiert, Windows kann warnen.
+Für Windows 10 und 11 (64-Bit). Der Installer ist nicht signiert, Windows kann warnen.
 
-Ergänzt Microsoft Defender, ersetzt ihn nicht.
+W Defender ist kein Microsoft-Produkt. Er ergänzt Microsoft Defender und ersetzt ihn nicht.
 
-## Neu in 0.4
-Prozessübersicht mit Beenden, täglicher Schnellscan, automatischer USB-Scan, VirusTotal-Nachschlagen per Hash, Update-Prüfung.
-
-## Außerdem
-Dashboard, verschiedene Scans, Download-Überwachung, Quarantäne, Ausnahmen, Systemcheck, Netzwerk- und Autostart-Anzeige.
-
-## Noch offen
-Windows-Dienst, Web-Schutz, automatisches Blockieren von Prozessen, automatisches Installieren von Updates, SQLite.
+## Funktionen
+Download-Überwachung, Virenscans, Quarantäne, Wächter für Autostart und Programmstarts, Link-Prüfung, Prozessübersicht, Einstellungen.
