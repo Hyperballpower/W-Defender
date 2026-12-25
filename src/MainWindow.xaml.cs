@@ -10,12 +10,13 @@ namespace Windows11Defender;
 
 public partial class MainWindow : Window
 {
+    const string AppName = "W Defender";
     static readonly string[] Risky = { ".exe", ".msi", ".scr", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".jse", ".wsf", ".hta", ".lnk", ".zip", ".rar", ".7z", ".iso", ".docm", ".xlsm" };
     static readonly string ExceptionFile = Path.Combine(Quarantine.Root, "ausnahmen.txt");
     readonly HashSet<string> _allowed = new();
     readonly SemaphoreSlim _gate = new(1);
     readonly List<string> _exceptions = new();
-    readonly System.Windows.Forms.NotifyIcon _tray = new() { Icon = System.Drawing.SystemIcons.Shield, Text = "Windows 11 Defender", Visible = true };
+    readonly System.Windows.Forms.NotifyIcon _tray = new() { Icon = System.Drawing.SystemIcons.Shield, Text = AppName, Visible = true };
     DownloadMonitor? _monitor;
     CancellationTokenSource? _scan;
     int _checked, _threats, _warnings;
@@ -45,9 +46,9 @@ public partial class MainWindow : Window
 
     void Open() { Show(); WindowState = WindowState.Normal; Activate(); }
 
-    void Notify(string text) => _tray.ShowBalloonTip(5000, "Windows 11 Defender", text, System.Windows.Forms.ToolTipIcon.Warning);
+    void Notify(string text) => _tray.ShowBalloonTip(5000, AppName, text, System.Windows.Forms.ToolTipIcon.Warning);
 
-    void Info(string text) => MessageBox.Show(this, text, "Windows 11 Defender", MessageBoxButton.OK, MessageBoxImage.Information);
+    void Info(string text) => MessageBox.Show(this, text, AppName, MessageBoxButton.OK, MessageBoxImage.Information);
 
     void StartMonitor() => _monitor = new DownloadMonitor(path => Dispatcher.InvokeAsync(() => CheckAsync(path, true)).Task.Unwrap());
 
