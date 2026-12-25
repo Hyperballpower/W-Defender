@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,6 +27,7 @@ public partial class MainWindow
     static readonly string PrefsFile = Path.Combine(Quarantine.Root, "einstellungen.json");
     static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Windows 11 Defender.lnk");
     readonly StackPanel _visuals = new();
+    readonly StackPanel _settings = new();
     Prefs _prefs = new();
     bool _moreBuilt;
 
@@ -37,7 +39,7 @@ public partial class MainWindow
         catch (JsonException) { }
 
         var dashboard = (Panel)((ScrollViewer)((TabItem)Tabs.Items[0]).Content).Content;
-        dashboard.Children.Insert(3, _visuals);
+        dashboard.Children.Insert(dashboard.Children.Count - 1, _visuals);
         DrawVisuals();
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(Stats, (_, _) => DrawVisuals());
         BuildSettings();
@@ -47,18 +49,54 @@ public partial class MainWindow
             if (e.Source != Tabs) return;
             if (Tabs.SelectedIndex == 0) DrawVisuals();
             if (_prefs.Animations && Tabs.SelectedContent is UIElement page)
-                page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+                page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
         };
         Closing += (_, e) => { if (!_prefs.CloseToTray) e.Cancel = false; };
+        Loaded += (_, _) => Organize();
         Topmost = _prefs.OnTop;
         ApplyZoom();
         if (!_prefs.Monitor) { Live.IsChecked = false; ToggleLive(this, new RoutedEventArgs()); }
-        // erst nach dem ersten Zeichnen, dann existieren die Ransomware-Wächter
         ContentRendered += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             _guards.ForEach(g => g.EnableRaisingEvents = _prefs.Ransomware);
             if (_prefs.StartHidden) Hide();
         });
+    }
+
+    TabItem TabNamed(string name) => Tabs.Items.OfType<TabItem>()
+        .First(t => t.Header is StackPanel s && s.Children.OfType<TextBlock>().Any(b => b.Text == name));
+
+    // sortiert alles um: Schalter in die Einstellungen, weniger Tabs
+    void Organize()
+    {
+        if (Live.Parent is FrameworkElement liveCard) liveCard.Visibility = Visibility.Collapsed;
+
+        var guardTab = TabNamed("Wächter");
+        var helper = (StackPanel)((ScrollViewer)guardTab.Content).Content;
+        var guardCard = helper.Children.OfType<Border>().First();
+        helper.Children.Remove(guardCard);
+        _settings.Children.Insert(2, guardCard);
+        ((TextBlock)helper.Children[0]).Text = "Sicherheits-Helfer";
+        ((StackPanel)guardTab.Header).Children.OfType<TextBlock>().Last().Text = "Helfer";
+        helper.Children.Add(PasswordCard());
+
+        var tools = TabNamed("Werkzeuge");
+        var top = (StackPanel)((DockPanel)tools.Content).Children[0];
+        var daily = top.Children.OfType<CheckBox>().First();
+        top.Children.Remove(daily);
+        ((Panel)((Border)guardCard).Child).Children.Add(daily);
+
+        var system = TabNamed("System");
+        var content = (DockPanel)system.Content;
+        system.Content = null;
+        ((StackPanel)content.Children[0]).Children.RemoveAt(0);
+        Exceptions.MaxHeight = 160;
+        _settings.Children.Add(content);
+        Tabs.Items.Remove(system);
+
+        Tabs.Items.Remove(tools);
+        Tabs.Items.Insert(Tabs.Items.Count - 1, tools);
+        TabNamed("Einstellungen").Margin = new Thickness(0, 28, 0, 0);
     }
 
     void ApplyZoom() => Tabs.LayoutTransform = new ScaleTransform(_prefs.Zoom, _prefs.Zoom);
@@ -72,135 +110,140 @@ public partial class MainWindow
     Border Card(string title, UIElement content)
     {
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
         panel.Children.Add(content);
         return new Border { Style = (Style)FindResource("Card"), Child = panel };
     }
 
     static TextBlock Line(string text, string color = "#E8ECF6") => new() { Text = text, Foreground = Paint(color), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) };
 
-    // Sicherheitsring, 7-Tage-Diagramm und Speicherplatz
+    // Sicherheitsring und Speicher nebeneinander
     void DrawVisuals()
     {
-        // während eines Scans nicht bei jeder Datei neu zeichnen (bremst stark)
         if (_scan is not null) return;
         const string firewall = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\PublicProfile";
         (string Name, bool Ok)[] checks =
         {
-            ("Download-Überwachung", _monitor is not null),
-            ("Defender-Prozess", System.Diagnostics.Process.GetProcessesByName("MsMpEng").Length > 0),
-            ("Firewall (öffentlich)", Registry.GetValue(firewall, "EnableFirewall", null) is 1),
-            ("Benutzerkontensteuerung", Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA", null) is 1)
+            ("Überwachung", _monitor is not null),
+            ("Microsoft Defender", System.Diagnostics.Process.GetProcessesByName("MsMpEng").Length > 0),
+            ("Firewall", Registry.GetValue(firewall, "EnableFirewall", null) is 1),
+            ("Kontensteuerung", Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA", null) is 1)
         };
         var score = checks.Count(c => c.Ok) * 25;
         var color = score == 100 ? "#22A866" : score >= 50 ? "#FBBF24" : "#F87171";
 
-        var ring = new Grid { Width = 130, Height = 130, Margin = new Thickness(0, 0, 28, 0) };
-        ring.Children.Add(new System.Windows.Shapes.Ellipse { Stroke = Paint("#26314F"), StrokeThickness = 13 });
-        if (score > 0)
-            ring.Children.Add(new System.Windows.Shapes.Ellipse
-            {
-                Stroke = Paint(color), StrokeThickness = 13,
-                StrokeDashArray = new DoubleCollection { Math.PI * 117 / 13 * score / 100, 100 },
-                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(-90)
-            });
-        ring.Children.Add(new TextBlock { Text = $"{score}%", FontSize = 28, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-        var list = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var list = new StackPanel();
+        list.Children.Add(new TextBlock { Text = $"{score}%", FontSize = 34, FontWeight = FontWeights.Bold, Foreground = Paint(color) });
+        list.Children.Add(new ProgressBar { Height = 8, Maximum = 100, Value = score, Margin = new Thickness(0, 4, 0, 12) });
         foreach (var (name, ok) in checks) list.Children.Add(Line($"{(ok ? "✔" : "✖")}  {name}", ok ? "#22A866" : "#F87171"));
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(ring);
-        row.Children.Add(list);
-
-        var days = Enumerable.Range(0, 7).Select(i => DateTime.Today.AddDays(i - 6)).ToList();
-        var log = Path.Combine(Quarantine.Root, "verlauf.log");
-        var hits = (File.Exists(log) ? File.ReadAllLines(log) : Array.Empty<string>())
-            .Where(l => l.Contains("  Bedrohung: ") || l.Contains("  Verdaechtig: "))
-            .Select(l => DateTime.TryParse(l.Split("  ")[0], out var d) ? d.Date : DateTime.MinValue).ToList();
-        var max = Math.Max(1, days.Max(d => hits.Count(h => h == d)));
-        var chart = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Height = 130 };
-        foreach (var day in days)
-        {
-            var count = hits.Count(h => h == day);
-            var bar = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
-            bar.Children.Add(new TextBlock { Text = count.ToString(), HorizontalAlignment = HorizontalAlignment.Center });
-            bar.Children.Add(new Border { Height = 4 + 80.0 * count / max, Width = 26, CornerRadius = new CornerRadius(5), Background = Paint(count > 0 ? "#FBBF24" : "#3B6EF6") });
-            bar.Children.Add(new TextBlock { Text = day.ToString("ddd"), Foreground = Paint("#93A0C0"), HorizontalAlignment = HorizontalAlignment.Center });
-            chart.Children.Add(bar);
-        }
 
         var drive = new DriveInfo(@"C:\");
         var storage = new StackPanel();
-        storage.Children.Add(new ProgressBar { Height = 14, Maximum = drive.TotalSize, Value = drive.TotalSize - drive.AvailableFreeSpace });
-        storage.Children.Add(Line($"{drive.AvailableFreeSpace / 1_000_000_000} GB frei von {drive.TotalSize / 1_000_000_000} GB", "#93A0C0"));
+        storage.Children.Add(new TextBlock { Text = $"{drive.AvailableFreeSpace / 1_000_000_000} GB frei", FontSize = 34, FontWeight = FontWeights.Bold });
+        storage.Children.Add(new ProgressBar { Height = 8, Maximum = drive.TotalSize, Value = drive.TotalSize - drive.AvailableFreeSpace, Margin = new Thickness(0, 4, 0, 12) });
+        storage.Children.Add(Line($"von {drive.TotalSize / 1_000_000_000} GB auf C:", "#93A0C0"));
 
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
+        var left = Card("Sicherheitscheck", list);
+        left.Margin = new Thickness(0, 0, 12, 12);
+        var right = Card("Speicher", storage);
+        right.Margin = new Thickness(0, 0, 12, 12);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
         _visuals.Children.Clear();
-        _visuals.Children.Add(Card("Sicherheitscheck", row));
-        _visuals.Children.Add(Card("Funde der letzten 7 Tage", chart));
-        _visuals.Children.Add(Card("Laufwerk C:", storage));
+        _visuals.Children.Add(grid);
     }
 
     void BuildSettings()
     {
-        var page = new StackPanel();
-        page.Children.Add(new TextBlock { Text = "Einstellungen", Style = (Style)FindResource("H") });
+        _settings.Children.Add(new TextBlock { Text = "Einstellungen", Style = (Style)FindResource("H") });
 
-        CheckBox Switch(Panel panel, string title, string help, bool value, Action<bool> set)
+        void Switch(Panel panel, string title, string help, bool value, Action<bool> set)
         {
-            var box = new CheckBox { Content = title, IsChecked = value, Margin = new Thickness(0, 8, 0, 2) };
+            var box = new CheckBox { Content = title, IsChecked = value, Margin = new Thickness(0, 8, 0, 2), ToolTip = help };
             box.Click += (_, _) => { set(box.IsChecked == true); SavePrefs(); };
             panel.Children.Add(box);
-            panel.Children.Add(Line(help, "#93A0C0"));
-            return box;
+        }
+        Button Action(Panel panel, string text, Action run, string style = "Ghost")
+        {
+            var button = new Button { Content = text, Style = (Style)FindResource(style) };
+            button.Click += (_, _) => run();
+            panel.Children.Add(button);
+            return button;
         }
 
         var protection = new StackPanel();
-        Switch(protection, "Download-Überwachung beim Start", "Prüft neue Dateien automatisch.", _prefs.Monitor, v => { _prefs.Monitor = v; Live.IsChecked = v; ToggleLive(this, new RoutedEventArgs()); });
-        Switch(protection, "Ransomware-Warnung", "Meldet sehr viele Dateiänderungen in kurzer Zeit.", _prefs.Ransomware, v => { _prefs.Ransomware = v; _guards.ForEach(g => g.EnableRaisingEvents = v); });
-        page.Children.Add(Card("Schutz", protection));
+        Switch(protection, "Download-Überwachung", "Prüft neue Dateien automatisch", _prefs.Monitor, v => { _prefs.Monitor = v; Live.IsChecked = v; ToggleLive(this, new RoutedEventArgs()); });
+        Switch(protection, "Ransomware-Warnung", "Meldet sehr viele Dateiänderungen", _prefs.Ransomware, v => { _prefs.Ransomware = v; _guards.ForEach(g => g.EnableRaisingEvents = v); });
+        _settings.Children.Add(Card("Schutz", protection));
 
         var start = new StackPanel();
         using var run = Registry.CurrentUser.OpenSubKey(RunKey);
-        Switch(start, "Mit Windows starten", "Startet die App bei der Anmeldung.", run?.GetValue("Windows11Defender") is not null || File.Exists(Shortcut), v =>
+        Switch(start, "Mit Windows starten", "Startet bei der Anmeldung", run?.GetValue("Windows11Defender") is not null || File.Exists(Shortcut), v =>
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             File.Delete(Shortcut);
             if (v) key.SetValue("Windows11Defender", $"\"{Environment.ProcessPath}\"");
             else key.DeleteValue("Windows11Defender", false);
         });
-        Switch(start, "Versteckt starten", "Nur das Symbol neben der Uhr anzeigen.", _prefs.StartHidden, v => _prefs.StartHidden = v);
-        Switch(start, "Beim Schließen weiterlaufen", "Aus: Das X beendet die App und damit den Schutz.", _prefs.CloseToTray, v => _prefs.CloseToTray = v);
-        page.Children.Add(Card("Start und Verhalten", start));
-
-        var look = new StackPanel();
-        Switch(look, "Animationen", "Sanftes Einblenden beim Seitenwechsel.", _prefs.Animations, v => _prefs.Animations = v);
-        Switch(look, "Immer im Vordergrund", "Fenster bleibt über anderen Fenstern.", _prefs.OnTop, v => _prefs.OnTop = Topmost = v);
-        var sizes = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+        Switch(start, "Versteckt starten", "Nur das Symbol neben der Uhr", _prefs.StartHidden, v => _prefs.StartHidden = v);
+        Switch(start, "Beim Schließen weiterlaufen", "Aus: Das X beendet den Schutz", _prefs.CloseToTray, v => _prefs.CloseToTray = v);
+        Switch(start, "Animationen", "Sanftes Einblenden", _prefs.Animations, v => _prefs.Animations = v);
+        Switch(start, "Immer im Vordergrund", "Fenster bleibt oben", _prefs.OnTop, v => _prefs.OnTop = Topmost = v);
+        var sizes = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
         foreach (var (name, zoom) in new[] { ("Klein", 0.9), ("Normal", 1.0), ("Groß", 1.15) })
-        {
-            var button = new Button { Content = name, Style = (Style)FindResource("Ghost") };
-            button.Click += (_, _) => { _prefs.Zoom = zoom; ApplyZoom(); SavePrefs(); };
-            sizes.Children.Add(button);
-        }
-        look.Children.Add(sizes);
-        page.Children.Add(Card("Darstellung", look));
+            Action(sizes, name, () => { _prefs.Zoom = zoom; ApplyZoom(); SavePrefs(); });
+        start.Children.Add(sizes);
+        _settings.Children.Add(Card("Verhalten und Darstellung", start));
 
         var care = new WrapPanel();
-        var clean = new Button { Content = "Alte Temp-Dateien aufräumen" };
-        clean.Click += async (_, _) => await CleanTemp();
-        var report = new Button { Content = "Bericht speichern", Style = (Style)FindResource("Ghost") };
-        report.Click += (_, _) =>
+        Action(care, "Temp aufräumen", async () => await CleanTemp());
+        Action(care, "Große Downloads", ShowLargeFiles);
+        Action(care, "Bericht speichern", () =>
         {
             var dialog = new SaveFileDialog { FileName = "Sicherheitsbericht.txt", Filter = "Textdatei|*.txt" };
             if (dialog.ShowDialog(this) == true) File.WriteAllText(dialog.FileName, Stats.Text + "\n\n" + string.Join("\n", Log.Items.Cast<object>()));
-        };
-        care.Children.Add(clean);
-        care.Children.Add(report);
-        page.Children.Add(Card("Wartung", care));
+        });
+        Action(care, "Zurücksetzen", () =>
+        {
+            if (!Confirm("Alle Einstellungen auf Standard setzen? Quarantäne und Ausnahmen bleiben.")) return;
+            foreach (var file in new[] { PrefsFile, AutoOff, StartOff, DailyFile }) File.Delete(file);
+            Info("Die Standardwerte gelten nach einem Neustart der App.");
+        });
+        _settings.Children.Add(Card("Wartung", care));
 
         var header = new StackPanel { Orientation = Orientation.Horizontal };
         header.Children.Add(new TextBlock { Text = "\uE713", Style = (Style)FindResource("Icon") });
         header.Children.Add(new TextBlock { Text = "Einstellungen" });
-        Tabs.Items.Add(new TabItem { Header = header, Content = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
+        Tabs.Items.Add(new TabItem { Header = header, Content = new ScrollViewer { Content = _settings, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
+    }
+
+    Border PasswordCard()
+    {
+        const string chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#$%&*+-?";
+        var box = new TextBox { IsReadOnly = true, FontSize = 18, FontFamily = new FontFamily("Consolas"), Padding = new Thickness(10), Background = Paint("#0B1020"), Foreground = Paint("#E8ECF6"), Margin = new Thickness(0, 0, 0, 12) };
+        void Create() => box.Text = new string(Enumerable.Range(0, 18).Select(_ => chars[RandomNumberGenerator.GetInt32(chars.Length)]).ToArray());
+        Create();
+        var buttons = new WrapPanel();
+        var again = new Button { Content = "Neues Passwort" };
+        again.Click += (_, _) => Create();
+        var copy = new Button { Content = "Kopieren", Style = (Style)FindResource("Ghost") };
+        copy.Click += (_, _) => Clipboard.SetText(box.Text);
+        buttons.Children.Add(again);
+        buttons.Children.Add(copy);
+        var panel = new StackPanel();
+        panel.Children.Add(box);
+        panel.Children.Add(buttons);
+        return Card("Passwort-Generator", panel);
+    }
+
+    void ShowLargeFiles()
+    {
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        if (!Directory.Exists(Downloads)) return;
+        var files = new DirectoryInfo(Downloads).EnumerateFiles("*", options).OrderByDescending(f => f.Length).Take(12)
+            .Select(f => $"{f.Length / 1_000_000} MB   {f.Name}").ToList();
+        Info(files.Count == 0 ? "Der Download-Ordner ist leer." : "Größte Dateien in Downloads:\n\n" + string.Join("\n", files));
     }
 
     async Task CleanTemp()
@@ -217,6 +260,6 @@ public partial class MainWindow
             catch (UnauthorizedAccessException) { }
         }
         Write($"Aufgeräumt: {deleted} von {old.Count} Temp-Dateien gelöscht");
-        MessageBox.Show(this, $"{deleted} Dateien gelöscht.");
+        Info($"{deleted} Dateien gelöscht.");
     }
 }
