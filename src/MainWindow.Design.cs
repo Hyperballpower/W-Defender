@@ -37,6 +37,10 @@ public partial class MainWindow
         _tray.Text = "W Defender";
         SharpenText();
         DependencyPropertyDescriptor.FromProperty(FrameworkElement.LayoutTransformProperty, typeof(TabControl)).AddValueChanged(Tabs, (_, _) => SharpenText());
+        // so hoch wie möglich, damit das Dashboard ohne Scrollen passt
+        var area = SystemParameters.WorkArea;
+        Height = Math.Min(940, area.Height - 16);
+        Top = area.Top + (area.Height - Height) / 2;
     }
 
     // scharfe Schrift; bei geänderter Anzeigegröße ist der Ideal-Modus besser
