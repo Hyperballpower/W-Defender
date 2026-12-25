@@ -16,6 +16,6 @@ jobs:
       - run: dotnet publish src -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o dist
       - run: choco install innosetup -y --no-progress
       - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
-      - run: gh release create "v0.4.${{ github.run_number }}" out/Windows11Defender-Setup.exe --title "Version 0.4.${{ github.run_number }}" --notes "Automatischer Build"
+      - run: gh release create "v0.4.${{ github.run_number }}" out/W-Defender-Setup.exe --title "Version 0.4.${{ github.run_number }}" --notes "Automatischer Build"
         env:
           GH_TOKEN: ${{ github.token }}
