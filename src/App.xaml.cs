@@ -27,6 +27,11 @@ public partial class App : System.Windows.Application
             MessageBox.Show(args.Exception.Message, "Fehler");
             args.Handled = true;
         };
+        // Seiten fertig gestalten, nachdem das Fenster geladen ist
+        EventManager.RegisterClassHandler(typeof(MainWindow), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
+        {
+            if (sender is Windows11Defender.MainWindow window) window.Dispatcher.BeginInvoke(new Action(window.BuildPages));
+        }));
         base.OnStartup(e);
     }
 

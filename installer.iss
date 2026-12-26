@@ -4,7 +4,7 @@
 ; alte Kennung behalten, damit die neue Version die alte ersetzt
 AppId=Windows 11 Defender
 AppName=W Defender
-AppVersion=0.5
+AppVersion=0.6
 AppMutex=Windows11Defender
 MinVersion=10.0
 DefaultDirName={autopf}\Windows11Defender
@@ -32,6 +32,7 @@ UninstallDisplayIcon={app}\Windows11Defender.exe
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [Messages]
+de.ClickNext=
 de.WelcomeLabel1=Willkommen bei W Defender
 de.WelcomeLabel2=In wenigen Sekunden ist dein zusätzlicher Schutz eingerichtet.%n%nMicrosoft Defender bleibt aktiv und sollte eingeschaltet bleiben.%n%nKlicke auf „Weiter“, um zu beginnen.
 de.WizardSelectTasks=Deine Auswahl
@@ -63,3 +64,38 @@ Name: "{userstartup}\Windows 11 Defender"; Filename: "{app}\Windows11Defender.ex
 
 [Run]
 Filename: "{app}\Windows11Defender.exe"; Description: "W Defender jetzt starten"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// eigener Ladebalken mit grosser Prozentzahl
+var
+  Track, Fill: TBitmapImage;
+  Percent: TNewStaticText;
+
+procedure InitializeWizard;
+begin
+  WizardForm.ProgressGauge.Visible := False;
+  Percent := TNewStaticText.Create(WizardForm);
+  Percent.Parent := WizardForm.InstallingPage;
+  Percent.Left := WizardForm.ProgressGauge.Left;
+  Percent.Top := WizardForm.ProgressGauge.Top;
+  Percent.Font.Size := 26;
+  Percent.Font.Style := [fsBold];
+  Percent.Caption := '0 %';
+  Track := TBitmapImage.Create(WizardForm);
+  Track.Parent := WizardForm.InstallingPage;
+  Track.SetBounds(WizardForm.ProgressGauge.Left, WizardForm.ProgressGauge.Top + ScaleY(62), WizardForm.ProgressGauge.Width, ScaleY(18));
+  Track.BackColor := $4F3126;
+  Fill := TBitmapImage.Create(WizardForm);
+  Fill.Parent := WizardForm.InstallingPage;
+  Fill.SetBounds(Track.Left, Track.Top, 0, Track.Height);
+  Fill.BackColor := $F66E3B;
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+var
+  Done: Integer;
+begin
+  Done := CurProgress div ((MaxProgress div 100) + 1);
+  Fill.Width := (Track.Width * Done) div 100;
+  Percent.Caption := IntToStr(Done) + ' %';
+end;
