@@ -30,7 +30,9 @@ public partial class App : System.Windows.Application
         // Seiten fertig gestalten, nachdem das Fenster geladen ist
         EventManager.RegisterClassHandler(typeof(MainWindow), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
         {
-            if (sender is Windows11Defender.MainWindow window) window.Dispatcher.BeginInvoke(new Action(window.BuildPages));
+            if (sender is not Windows11Defender.MainWindow window) return;
+            window.Dispatcher.BeginInvoke(new Action(window.BuildPages));
+            window.Dispatcher.BeginInvoke(new Action(window.Explain));
         }));
         base.OnStartup(e);
     }
