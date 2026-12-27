@@ -34,6 +34,7 @@ public partial class App : System.Windows.Application
             window.Dispatcher.BeginInvoke(new Action(window.BuildPages));
             window.Dispatcher.BeginInvoke(new Action(window.Explain));
             window.Dispatcher.BeginInvoke(new Action(window.BuildUpdate));
+            window.Dispatcher.BeginInvoke(new Action(window.BuildComfort));
         }));
         base.OnStartup(e);
     }
