@@ -33,8 +33,16 @@ public partial class App : System.Windows.Application
             if (sender is not Windows11Defender.MainWindow window) return;
             window.Dispatcher.BeginInvoke(new Action(window.BuildPages));
             window.Dispatcher.BeginInvoke(new Action(window.Explain));
+            window.Dispatcher.BeginInvoke(new Action(window.BuildUpdate));
         }));
         base.OnStartup(e);
+    }
+
+    // vor einem Update freigeben, damit der Installer die App nicht als laufend meldet
+    internal void ReleaseSingleInstance()
+    {
+        _single?.Dispose();
+        _single = null;
     }
 
     void ShowWindow()
