@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
@@ -15,13 +16,29 @@ public static class FileAnalyzer
     const string Eicar = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f";
     static readonly string[] Runnable = { ".exe", ".dll", ".scr", ".com", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".jse", ".wsf", ".hta", ".lnk" };
     static readonly string[] Harmless = { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".jpg", ".jpeg", ".png", ".mp4" };
+    // reine Medien- und Textdateien brauchen keinen eigenen Defender-Aufruf
+    static readonly HashSet<string> Inert = new() { ".txt", ".log", ".md", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".mp3", ".wav", ".mp4", ".mkv", ".mov" };
+    // schon geprüfte, unveränderte Dateien nicht erneut prüfen (bis zum Beenden der App)
+    static readonly ConcurrentDictionary<string, (long Length, DateTime Changed, ScanResult Result)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     public static async Task<ScanResult> AnalyzeAsync(string path)
+    {
+        var info = new FileInfo(path);
+        if (Cache.TryGetValue(path, out var known) && info.Exists && known.Length == info.Length && known.Changed == info.LastWriteTimeUtc)
+            return known.Result with { Findings = new(known.Result.Findings) };
+
+        var result = await CheckAsync(path);
+        if (result.Verdict == Verdict.Unauffaellig && info.Exists)
+            Cache[path] = (info.Length, info.LastWriteTimeUtc, result with { Findings = new(result.Findings) });
+        return result;
+    }
+
+    static async Task<ScanResult> CheckAsync(string path)
     {
         var findings = new List<string>();
         string hash;
         var head = new byte[2];
-        await using (var stream = File.OpenRead(path))
+        await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.Asynchronous | FileOptions.SequentialScan))
         {
             var read = await stream.ReadAsync(head);
             stream.Position = 0;
@@ -54,9 +71,14 @@ public static class FileAnalyzer
         if (Runnable.Contains(ext) || isProgram)
         {
             var publisher = Publisher(path);
-            findings.Add(publisher is null ? "Kein eingebetteter Herausgeber gefunden" : $"Herausgeber (ungeprüft): {publisher}");
+            findings.Add(publisher is null ? "Kein eingebetteter Herausgeber gefunden" : $"Herausgeber: {publisher}");
             if (publisher is null && fromInternet) suspicious = true;
+            // gültig signierte Programme ohne andere Auffälligkeit: kein zusätzlicher Defender-Lauf
+            if (publisher is not null && !suspicious && Signature.Check(path).Text == "Signatur gültig")
+                return new(path, Verdict.Unauffaellig, hash, findings);
         }
+        else if (Inert.Contains(ext) && !suspicious)
+            return new(path, Verdict.Unauffaellig, hash, findings);
 
         var defender = await DefenderDetectsAsync(path);
         if (defender == true)

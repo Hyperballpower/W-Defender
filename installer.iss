@@ -4,7 +4,7 @@
 ; alte Kennung behalten, damit die neue Version die alte ersetzt
 AppId=Windows 11 Defender
 AppName=W Defender
-AppVersion=0.7
+AppVersion=0.8
 AppMutex=Windows11Defender
 MinVersion=10.0
 DefaultDirName={autopf}\Windows11Defender
@@ -59,93 +59,82 @@ Source: "dist\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\W Defender"; Filename: "{app}\Windows11Defender.exe"
-; bei stillen Updates nichts neu anlegen, was der Nutzer abgeschaltet hat
 Name: "{autodesktop}\W Defender"; Filename: "{app}\Windows11Defender.exe"; Tasks: desktop; Check: not WizardSilent
-; Dateiname bleibt, weil die App den Autostart darunter verwaltet
 Name: "{userstartup}\Windows 11 Defender"; Filename: "{app}\Windows11Defender.exe"; Tasks: autostart; Check: not WizardSilent
 
 [Registry]
-; Autostart-Eintrag der App bei der Deinstallation entfernen
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Windows11Defender"; Flags: uninsdeletevalue
-; keinen doppelten Autostart anlegen
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Windows11Defender"; Flags: deletevalue; Tasks: autostart; Check: not WizardSilent
 
 [Run]
 Filename: "{app}\Windows11Defender.exe"; Description: "W Defender jetzt starten"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// Ladebalken aus Bloecken mit Farbverlauf, Prozentzahl und Schritten
+// Ladering aus 40 Punkten mit Farbverlauf, Prozentzahl in der Mitte
 const
-  Blocks = 24;
+  Dots = 40;
 var
-  Bar: array of TBitmapImage;
-  Steps: array of TNewStaticText;
-  Percent: TNewStaticText;
-
-function StepText(I: Integer): String;
-begin
-  case I of
-    0: Result := 'Programm kopieren';
-    1: Result := 'Verknüpfungen anlegen';
-  else
-    Result := 'Schutz einrichten';
-  end;
-end;
+  Dot: array of TBitmapImage;
+  Percent, Step: TNewStaticText;
+  CenterX, CenterY: Integer;
 
 procedure ShowProgress(Done: Integer);
 var
   I, Red, Green, Blue: Integer;
 begin
-  Percent.Caption := IntToStr(Done) + ' %';
-  for I := 0 to Blocks - 1 do
+  for I := 0 to Dots - 1 do
   begin
-    Red := 59 - (25 * I) div Blocks;
-    Green := 110 + (101 * I) div Blocks;
-    Blue := 246 - (8 * I) div Blocks;
-    if I * 100 < Done * Blocks then
-      Bar[I].BackColor := (Blue shl 16) or (Green shl 8) or Red
+    // Verlauf von Violett ueber Blau nach Tuerkis
+    Red := 139 - (105 * I) div Dots;
+    Green := 92 + (119 * I) div Dots;
+    Blue := 246 - (8 * I) div Dots;
+    if I * 100 < Done * Dots then
+      Dot[I].BackColor := (Blue shl 16) or (Green shl 8) or Red
     else
-      Bar[I].BackColor := $4F3126;
+      Dot[I].BackColor := $4A3326;
   end;
-  for I := 0 to 2 do
-    if Done >= 60 + 20 * I then
-      Steps[I].Caption := #$2714 + '  ' + StepText(I)
-    else
-      Steps[I].Caption := #$25CB + '  ' + StepText(I);
+  Percent.Caption := IntToStr(Done) + ' %';
+  Percent.Left := CenterX - Percent.Width div 2;
+  Percent.Top := CenterY - Percent.Height div 2;
+  if Done < 60 then Step.Caption := 'Programm wird kopiert'
+  else if Done < 100 then Step.Caption := 'Verknüpfungen werden angelegt'
+  else Step.Caption := #$2714 + '  Schutz eingerichtet';
+  Step.Left := CenterX - Step.Width div 2;
 end;
 
 procedure InitializeWizard;
 var
-  I, Left, Top, Width: Integer;
+  I, Radius, Size: Integer;
+  X, Y, Old: Extended;
 begin
   WizardForm.ProgressGauge.Visible := False;
   WizardForm.StatusLabel.Visible := False;
   WizardForm.FilenameLabel.Visible := False;
-  Left := WizardForm.ProgressGauge.Left;
-  Top := WizardForm.StatusLabel.Top;
+  Radius := ScaleY(72);
+  Size := ScaleY(9);
+  CenterX := WizardForm.ProgressGauge.Left + WizardForm.ProgressGauge.Width div 2;
+  CenterY := WizardForm.StatusLabel.Top + Radius + Size;
+  SetArrayLength(Dot, Dots);
+  // Start oben, dann in 9-Grad-Schritten im Uhrzeigersinn
+  X := 0;
+  Y := -1;
+  for I := 0 to Dots - 1 do
+  begin
+    Dot[I] := TBitmapImage.Create(WizardForm);
+    Dot[I].Parent := WizardForm.InstallingPage;
+    Dot[I].SetBounds(CenterX + Round(X * Radius) - Size div 2, CenterY + Round(Y * Radius) - Size div 2, Size, Size);
+    Old := X;
+    X := X * 0.987688 - Y * 0.156434;
+    Y := Old * 0.156434 + Y * 0.987688;
+  end;
   Percent := TNewStaticText.Create(WizardForm);
   Percent.Parent := WizardForm.InstallingPage;
-  Percent.Left := Left;
-  Percent.Top := Top;
-  Percent.Font.Size := 30;
+  Percent.Font.Size := 24;
   Percent.Font.Style := [fsBold];
-  Width := WizardForm.ProgressGauge.Width div Blocks;
-  SetArrayLength(Bar, Blocks);
-  for I := 0 to Blocks - 1 do
-  begin
-    Bar[I] := TBitmapImage.Create(WizardForm);
-    Bar[I].Parent := WizardForm.InstallingPage;
-    Bar[I].SetBounds(Left + I * Width, Top + ScaleY(64), Width - ScaleX(3), ScaleY(22));
-  end;
-  SetArrayLength(Steps, 3);
-  for I := 0 to 2 do
-  begin
-    Steps[I] := TNewStaticText.Create(WizardForm);
-    Steps[I].Parent := WizardForm.InstallingPage;
-    Steps[I].Left := Left;
-    Steps[I].Top := Top + ScaleY(106 + 28 * I);
-    Steps[I].Font.Size := 11;
-  end;
+  Step := TNewStaticText.Create(WizardForm);
+  Step.Parent := WizardForm.InstallingPage;
+  Step.Font.Size := 11;
+  Step.Top := CenterY + Radius + ScaleY(20);
   ShowProgress(0);
 end;
 
