@@ -21,15 +21,24 @@ public static class FileAnalyzer
     // schon geprüfte, unveränderte Dateien nicht erneut prüfen (bis zum Beenden der App)
     static readonly ConcurrentDictionary<string, (long Length, DateTime Changed, ScanResult Result)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+    const string NoDefender = "Defender-Scan nicht verfügbar";
+
     public static async Task<ScanResult> AnalyzeAsync(string path)
     {
         var info = new FileInfo(path);
-        if (Cache.TryGetValue(path, out var known) && info.Exists && known.Length == info.Length && known.Changed == info.LastWriteTimeUtc)
+        // Stand VOR der Prüfung festhalten, sonst landet eine währenddessen geänderte Datei als sauber im Speicher
+        var exists = info.Exists;
+        var length = exists ? info.Length : 0;
+        var changed = info.LastWriteTimeUtc;
+        if (Cache.TryGetValue(path, out var known) && exists && known.Length == info.Length && known.Changed == info.LastWriteTimeUtc)
             return known.Result with { Findings = new(known.Result.Findings) };
 
         var result = await CheckAsync(path);
-        if (result.Verdict == Verdict.Unauffaellig && info.Exists)
-            Cache[path] = (info.Length, info.LastWriteTimeUtc, result with { Findings = new(result.Findings) });
+        var after = new FileInfo(path);
+        var untouched = exists && after.Exists && after.Length == length && after.LastWriteTimeUtc == changed;
+        // ohne Defender-Ergebnis nicht merken, damit es beim nächsten Mal erneut versucht wird
+        if (result.Verdict == Verdict.Unauffaellig && untouched && !result.Findings.Contains(NoDefender))
+            Cache[path] = (length, changed, result with { Findings = new(result.Findings) });
         return result;
     }
 
@@ -86,7 +95,7 @@ public static class FileAnalyzer
             findings.Add("Microsoft Defender meldet eine Bedrohung");
             return new(path, Verdict.Bedrohung, hash, findings);
         }
-        if (defender is null) findings.Add("Defender-Scan nicht verfügbar");
+        if (defender is null) findings.Add(NoDefender);
 
         return new(path, suspicious ? Verdict.Verdaechtig : Verdict.Unauffaellig, hash, findings);
     }

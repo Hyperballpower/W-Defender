@@ -33,6 +33,7 @@ public sealed class DownloadMonitor : IDisposable
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
         if (ext is ".tmp" or ".part" or ".crdownload" || !_pending.TryAdd(path, true)) return;
+        var released = false;
         try
         {
             // warten, bis der Download fertig und die Datei nicht mehr gesperrt ist
@@ -47,11 +48,13 @@ public sealed class DownloadMonitor : IDisposable
                 }
                 catch (IOException) { continue; }
                 catch (UnauthorizedAccessException) { continue; }
+                // vor dem Melden freigeben: ein offenes Warnfenster darf neue Downloads nicht verschlucken
+                released = _pending.TryRemove(path, out _);
                 await _onFile(path);
                 break;
             }
         }
-        finally { _pending.TryRemove(path, out _); }
+        finally { if (!released) _pending.TryRemove(path, out _); }
     }
 
     public void Dispose() => _watchers.ForEach(w => w.Dispose());

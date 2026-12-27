@@ -23,7 +23,20 @@ public static class Quarantine
         return ProtectedData.Unprotect(File.ReadAllBytes(file), null, DataProtectionScope.CurrentUser);
     }
 
+    // meldet Bedrohungen, die NICHT isoliert werden konnten
+    public static event Action<string, string>? Failed;
+
     public static void Add(ScanResult result)
+    {
+        try { Store_(result); }
+        catch (Exception ex)
+        {
+            if (result.Verdict == Verdict.Bedrohung) Failed?.Invoke(result.Path, ex.Message);
+            throw;
+        }
+    }
+
+    static void Store_(ScanResult result)
     {
         if (new FileInfo(result.Path).Length > 500_000_000)
             throw new IOException("Datei ist größer als 500 MB");

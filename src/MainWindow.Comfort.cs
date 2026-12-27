@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Windows11Defender.Core;
 
 namespace Windows11Defender;
 
@@ -35,11 +37,24 @@ public partial class MainWindow
             if (ScanButtons.IsEnabled && !IsActive) Notify(ScanInfo.Text);
         };
 
+        // eine erkannte, aber nicht isolierte Bedrohung darf nie still bleiben
+        Quarantine.Failed += (path, reason) => Dispatcher.BeginInvoke(() =>
+        {
+            if (!File.Exists(path))
+            {
+                Write($"Bedrohung wurde bereits von anderer Stelle entfernt: {path}");
+                return;
+            }
+            Write($"WARNUNG: Bedrohung NICHT isoliert: {path} ({reason})");
+            Status.Text = "Bedrohung nicht isoliert!";
+            Status.Foreground = Paint("#F87171");
+            Notify("Bedrohung NICHT isoliert: " + Path.GetFileName(path));
+            Open();
+            MessageBox.Show(this, $"Diese Datei ist eine Bedrohung und konnte NICHT isoliert werden. Öffne sie nicht.\n\n{path}\n\n{reason}\n\nPrüfe den PC mit Microsoft Defender oder deinem Virenschutz.", "SICHERHEITSWARNUNG", MessageBoxButton.OK, MessageBoxImage.Error);
+        });
+
         void ShowState() => _tray.Text = "W Defender: " + Status.Text;
         DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(Status, (_, _) => ShowState());
         ShowState();
-
-        var dashboard = (Panel)((ScrollViewer)((TabItem)Tabs.Items[0]).Content).Content;
-        dashboard.Children.Add(Line("Tastenkürzel: F5 Schnellscan, Esc Scan abbrechen, Strg+1 bis Strg+7 Seite wechseln.", "#93A0C0"));
     }
 }
