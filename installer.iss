@@ -54,7 +54,8 @@ Type: files; Name: "{autoprograms}\Windows 11 Defender.lnk"
 Type: files; Name: "{autodesktop}\Windows 11 Defender.lnk"
 
 [Files]
-Source: "dist\*"; DestDir: "{app}"; Flags: recursesubdirs
+; ignoreversion: alle Builds haben dieselbe Dateiversion, sonst würde nichts ersetzt
+Source: "dist\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\W Defender"; Filename: "{app}\Windows11Defender.exe"
