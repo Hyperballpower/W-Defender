@@ -147,11 +147,10 @@ public partial class MainWindow : Window
         Tabs.SelectedIndex = 1;
         ScanButtons.IsEnabled = false;
         ScanInfo.Text = "Dateien werden gesammelt …";
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         try
         {
             var files = await Task.Run(() => roots.Where(Directory.Exists)
-                .SelectMany(r => Directory.EnumerateFiles(r, "*", options))
+                .SelectMany(r => FileWalker.Files(r))
                 .TakeWhile(_ => !token.IsCancellationRequested)
                 .Where(f => !riskyOnly || Risky.Contains(Path.GetExtension(f).ToLowerInvariant()))
                 .ToList());
