@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -145,6 +147,17 @@ public partial class MainWindow
         }
     }
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern uint GetLongPathName(string path, StringBuilder longPath, uint size);
+
+    // macht aus abgekürzten Pfaden (RUNNER~1) die lange Schreibweise, damit der Vergleich stimmt
+    static string LongPath(string path)
+    {
+        var buffer = new StringBuilder(1024);
+        var length = GetLongPathName(path, buffer, (uint)buffer.Capacity);
+        return length > 0 && length < buffer.Capacity ? buffer.ToString() : path;
+    }
+
     async Task CheckNewProcesses()
     {
         var processes = Process.GetProcesses();
@@ -155,10 +168,10 @@ public partial class MainWindow
             foreach (var process in added)
             {
                 string path;
-                try { path = process.MainModule?.FileName ?? ""; }
+                try { path = LongPath(process.MainModule?.FileName ?? ""); }
                 catch (System.ComponentModel.Win32Exception) { continue; }
                 catch (InvalidOperationException) { continue; }
-                var risky = path.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase) || path.StartsWith(Downloads + "\\", StringComparison.OrdinalIgnoreCase);
+                var risky = path.StartsWith(LongPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase) || path.StartsWith(Downloads + "\\", StringComparison.OrdinalIgnoreCase);
                 if (!risky || Excluded(path) || !_warned.Add(path)) continue;
                 if (await Task.Run(() => Signature.Check(path).Text) == "Signatur gültig") continue;
                 Write($"Verdaechtig: unsigniertes Programm gestartet: {path}");
