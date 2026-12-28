@@ -130,13 +130,15 @@ public partial class MainWindow
                 .Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 .Where(p => p.Length >= 5 && !p[2].StartsWith("0.0.0.0") && !p[2].StartsWith("127.") && int.TryParse(p[4], out _));
             results.Children.Clear();
-            foreach (var group in lines.GroupBy(p => int.Parse(p[4])))
+            // PID 0 sind auslaufende Verbindungen ohne Programm ("Idle")
+            foreach (var group in lines.GroupBy(p => int.Parse(p[4])).Where(g => g.Key != 0))
             {
                 string name;
                 try { using var owner = Process.GetProcessById(group.Key); name = owner.ProcessName; }
                 catch (ArgumentException) { continue; }
                 Result("\uE774", "#22D3EE", name, $"{group.Count()} Verbindung(en)\n" + string.Join("\n", group.Take(3).Select(p => p[2])));
             }
+            if (results.Children.Count == 0) Result("\uE73E", "#22A866", "Gerade ruhig", "Kein Programm hat im Moment eine Verbindung nach außen.");
         }));
         tiles.Children.Add(Tile("\uE7E8", "#FBBF24", "Was startet mit Windows?", "Zeigt Programme, die beim Anmelden von selbst starten.", () =>
         {
