@@ -9,6 +9,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyTitle>W Defender</AssemblyTitle>
     <Product>W Defender</Product>
+    <!-- 0.5.<Nummer des Builds>: daran erkennt die App, ob ein Update wirklich neuer ist -->
+    <BuildNumber>$(GITHUB_RUN_NUMBER)</BuildNumber>
+    <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
+    <Version>0.5.$(BuildNumber)</Version>
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
