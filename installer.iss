@@ -1,10 +1,11 @@
 #expr Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + AddBackslash(SourcePath) + 'assets\make-images.ps1"', SourcePath, 1, 0)
+#define Build GetEnv('GITHUB_RUN_NUMBER')
 
 [Setup]
 ; alte Kennung behalten, damit die neue Version die alte ersetzt
 AppId=Windows 11 Defender
 AppName=W Defender
-AppVersion=0.8
+AppVersion=0.5.{#Build}
 AppMutex=Windows11Defender
 MinVersion=10.0
 DefaultDirName={autopf}\Windows11Defender
@@ -16,7 +17,7 @@ WizardStyle=modern dark
 #else
 WizardStyle=modern
 #endif
-WizardSizePercent=125
+WizardSizePercent=130
 WizardImageFile=assets\wizard.bmp
 WizardSmallImageFile=assets\small.bmp
 #if FileExists(AddBackslash(SourcePath) + "assets/app.ico")
@@ -32,14 +33,19 @@ UninstallDisplayIcon={app}\Windows11Defender.exe
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [Messages]
+de.SetupWindowTitle=W Defender installieren
+de.BeveledLabel=W Defender 0.5
 de.ClickNext=
-de.WelcomeLabel1=Willkommen bei W Defender
-de.WelcomeLabel2=In wenigen Sekunden ist dein zusätzlicher Schutz eingerichtet.%n%nMicrosoft Defender bleibt aktiv und sollte eingeschaltet bleiben.%n%nKlicke auf „Weiter“, um zu beginnen.
+de.ButtonNext=&Weiter →
+de.ButtonInstall=&Jetzt installieren
+de.ButtonFinish=&Los geht's
+de.WelcomeLabel1=Schütze deinen PC
+de.WelcomeLabel2=W Defender ist in wenigen Sekunden eingerichtet.%n%n✔  Neue Downloads werden sofort geprüft%n✔  Gefährliche Dateien kommen in Quarantäne%n✔  Du wirst vor verdächtigen Programmen gewarnt%n%nMicrosoft Defender bleibt dabei aktiv.
 de.WizardSelectTasks=Deine Auswahl
 de.SelectTasksDesc=Wie möchtest du W Defender nutzen?
-de.SelectTasksLabel2=Wähle die gewünschten Optionen aus.
+de.SelectTasksLabel2=Beides ist empfohlen. Du kannst es später in den Einstellungen ändern.
 de.WizardReady=Alles bereit
-de.ReadyLabel1=W Defender kann jetzt installiert werden.
+de.ReadyLabel1=Ein Klick noch, dann ist dein Schutz aktiv.
 de.WizardInstalling=Installation läuft
 de.InstallingLabel=Dein Schutz wird eingerichtet …
 de.FinishedHeadingLabel=Fertig, du bist startklar!
@@ -54,7 +60,7 @@ Type: files; Name: "{autoprograms}\Windows 11 Defender.lnk"
 Type: files; Name: "{autodesktop}\Windows 11 Defender.lnk"
 
 [Files]
-; ignoreversion: alle Builds haben dieselbe Dateiversion, sonst würde nichts ersetzt
+; ignoreversion: immer ersetzen
 Source: "dist\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
@@ -84,7 +90,6 @@ var
 begin
   for I := 0 to Dots - 1 do
   begin
-    // Verlauf von Violett ueber Blau nach Tuerkis
     Red := 139 - (105 * I) div Dots;
     Green := 92 + (119 * I) div Dots;
     Blue := 246 - (8 * I) div Dots;
@@ -115,7 +120,6 @@ begin
   CenterX := WizardForm.ProgressGauge.Left + WizardForm.ProgressGauge.Width div 2;
   CenterY := WizardForm.StatusLabel.Top + Radius + Size;
   SetArrayLength(Dot, Dots);
-  // Start oben, dann in 9-Grad-Schritten im Uhrzeigersinn
   X := 0;
   Y := -1;
   for I := 0 to Dots - 1 do
