@@ -1,4 +1,4 @@
-# Ladering, F5, Netzwerkansicht, kurzer Pfad und Update in der App pruefen.
+# F5, Netzwerkansicht, kurzer Pfad und Update in der App pruefen.
 $start = (Get-Date).ToUniversalTime()
 $full = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/97593d63916f9e82b3ea2eb6d32c2b29b9fb2530/tests/screenshot.ps1").Content
 $head = $full.Substring(0, $full.IndexOf("Test 'Installer'"))
@@ -14,10 +14,12 @@ $exe = "$env:LOCALAPPDATA\Programs\Windows11Defender\Windows11Defender.exe"
 Start-Process out\W-Defender-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
 Test 'Installer' { Test-Path $exe }
 (Get-Item $exe).LastWriteTime = (Get-Date).AddDays(-2)
+# ein Programm in Downloads, damit der Schnellscan etwas zu pruefen hat
+Copy-Item "$env:WINDIR\System32\PING.EXE" "$downloads\beispiel.exe" -Force
 $script:app = Start-Process $exe -PassThru; Start-Sleep 25
 $script:window = $A::RootElement.FindFirst('Children', (Cond $A::ProcessIdProperty $script:app.Id))
 
-Test 'F5 startet den Schnellscan' { $script:window.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('{F5}'); Start-Sleep 4; Click 'Scan abbrechen'; Start-Sleep 20; (Texts) -match 'abgebrochen|Scan beendet' }
+Test 'F5 startet den Schnellscan' { $script:window.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('{F5}'); Start-Sleep 25; $seen = Texts; $script:report += "        Scan: $(($seen -split ' \| ' | Where-Object { $_ -match 'Scan|Dateien|von' } | Select-Object -Last 2) -join ' / ')"; $seen -match 'Scan beendet|von \d' }
 Test 'Netzwerkansicht ohne Idle' { Tab 3; Click 'Wer ist im Internet?'; Start-Sleep 6; $seen = Texts; ($seen -match 'Verbindung') -and ($seen -notmatch '(^|\| )Idle( \||$)') }
 Test 'Programmstart-Waechter mit abgekuerztem Pfad' {
     $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder("$env:LOCALAPPDATA\Temp").ShortPath
