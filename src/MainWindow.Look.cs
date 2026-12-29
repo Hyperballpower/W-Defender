@@ -51,7 +51,8 @@ public partial class MainWindow
 
         void Draw()
         {
-            if (_scan is not null) return;
+            // während eines Scans nicht ständig neu bauen, aber beim ersten Mal immer
+            if (_scan is not null && areas.Children.Count > 0) return;
             var locked = Items.Items.Count;
             var firewall = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\PublicProfile", "EnableFirewall", null) is 1;
             areas.Children.Clear();

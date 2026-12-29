@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -34,8 +35,18 @@ public partial class MainWindow
 
         ScanButtons.IsEnabledChanged += (_, _) =>
         {
-            if (ScanButtons.IsEnabled && !IsActive) Notify(ScanInfo.Text);
+            if (!ScanButtons.IsEnabled) return;
+            if (!IsActive) Notify(ScanInfo.Text);
+            // Erfolgsfunken nur nach vollständigem Scan ohne Warnung, nicht nach Abbruch
+            var clean = ScanInfo.Text.StartsWith("Scan beendet") && ScanInfo.Text.Contains("Warnungen: 0") && ScanInfo.Text.EndsWith("nicht prüfbar: 0.");
+            if (!clean) Dispatcher.BeginInvoke(() =>
+            {
+                foreach (var spark in _fx.Children.OfType<System.Windows.Shapes.Ellipse>().Where(d => d.Width == 9).ToList()) _fx.Children.Remove(spark);
+            });
         };
+
+        // was noch in Quarantäne liegt, ist nicht erlaubt (z. B. nach fehlgeschlagenem Wiederherstellen)
+        ((INotifyCollectionChanged)Items.Items).CollectionChanged += (_, _) => _allowed.ExceptWith(Items.Items.OfType<QuarantineItem>().Select(i => i.Sha256));
 
         // eine erkannte, aber nicht isolierte Bedrohung darf nie still bleiben
         Quarantine.Failed += (path, reason) => Dispatcher.BeginInvoke(() =>

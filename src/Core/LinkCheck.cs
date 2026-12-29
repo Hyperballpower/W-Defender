@@ -4,7 +4,7 @@ namespace Windows11Defender.Core;
 public static class LinkCheck
 {
     static readonly string[] Brands = { "roblox", "discord", "paypal", "amazon", "microsoft", "google", "steam", "apple" };
-    static readonly string[] Official = { "roblox", "discord", "discordapp", "paypal", "amazon", "microsoft", "microsoftonline", "google", "googleusercontent", "steam", "steampowered", "steamcommunity", "apple" };
+    static readonly string[] Official = { "roblox", "discord", "discordapp", "discordstatus", "paypal", "paypalobjects", "amazon", "amazonaws", "amazontrust", "microsoft", "microsoftonline", "microsoftedgeinsider", "google", "googleusercontent", "googleapis", "googlevideo", "googletagmanager", "google-analytics", "steam", "steampowered", "steamcommunity", "steamstatic", "steamcontent", "apple" };
 
     public static List<string> Check(string text)
     {
