@@ -55,7 +55,6 @@ $g.FillRectangle([System.Drawing.Drawing2D.LinearGradientBrush]::new($rect, (Col
 Glow $g 205 200 (Color 45 120 255 8) 12 90 13
 Glow $g 420 640 (Color 139 92 246 7) 10 30 18
 Glow $g 0 780 (Color 34 211 238 6) 10 30 18
-# Ringe mit Leuchtpunkten um das Logo
 foreach ($ring in @(@(140, 60, 250), @(170, 140, 40), @(200, 250, 70))) {
     $r = $ring[0]
     $g.DrawEllipse([System.Drawing.Pen]::new((Color 90 120 200 60), 1), 205 - $r, 200 - $r, 2 * $r, 2 * $r)
@@ -81,3 +80,43 @@ $bmp, $g = New-Canvas 138 138
 $g.Clear((Color 43 43 43))
 Draw-Logo $g 0 0 138
 $g.Dispose(); $bmp.Save((Join-Path $PSScriptRoot 'small.bmp'), [System.Drawing.Imaging.ImageFormat]::Bmp)
+
+# 51 Einzelbilder: ein Schild fuellt sich mit Wellen (eines je 2 Prozent)
+$frames = Join-Path $PSScriptRoot 'frames'
+New-Item -ItemType Directory $frames -Force | Out-Null
+$shield = [System.Drawing.Drawing2D.GraphicsPath]::new()
+$shield.AddLine(140, 14, 260, 59)
+$shield.AddBezier(260, 59, 260, 184, 210, 254, 140, 299)
+$shield.AddBezier(140, 299, 70, 254, 20, 184, 20, 59)
+$shield.CloseFigure()
+foreach ($i in 0..50) {
+    $bmp, $g = New-Canvas 280 320
+    $g.Clear((Color 43 43 43))
+    $g.FillPath((Brush (Color 24 32 58)), $shield)
+    $g.SetClip($shield)
+    $top = 310 - $i * 6.1
+    foreach ($layer in @(@(2.2, 12, (Color 34 211 238 150)), @(0, 9, (Color 59 110 246 245)))) {
+        $points = [System.Collections.Generic.List[System.Drawing.PointF]]::new()
+        for ($x = 0; $x -le 280; $x += 7) { $points.Add([System.Drawing.PointF]::new($x, $top + $layer[1] * [Math]::Sin($x / 24 + $i * 0.8 + $layer[0]))) }
+        $points.Add([System.Drawing.PointF]::new(280, 330))
+        $points.Add([System.Drawing.PointF]::new(0, 330))
+        $g.FillPolygon((Brush $layer[2]), $points.ToArray())
+    }
+    # Luftblasen in der Fluessigkeit
+    foreach ($b in 1..7) {
+        $by = $top + 24 + (($b * 53 + 300 - $i * 9) % 200)
+        $g.FillEllipse((Brush (Color 255 255 255 90)), 40 + ($b * 67) % 200, $by, 5 + $b % 3 * 3, 5 + $b % 3 * 3)
+    }
+    $g.ResetClip()
+    $edge = if ($i -eq 50) { Color 52 211 153 } else { Color 143 180 255 }
+    $g.DrawPath([System.Drawing.Pen]::new($edge, 7), $shield)
+    if ($i -eq 50) {
+        $pen = [System.Drawing.Pen]::new((Color 255 255 255), 18)
+        $pen.StartCap = 'Round'; $pen.EndCap = 'Round'
+        $g.DrawLines($pen, [System.Drawing.Point[]]@([System.Drawing.Point]::new(90, 158), [System.Drawing.Point]::new(126, 194), [System.Drawing.Point]::new(194, 118)))
+    } else {
+        Text $g "$($i * 2) %" 52 (Color 255 255 255) 0 112 280 -bold -center
+    }
+    $g.Dispose(); $bmp.Save((Join-Path $frames "f$i.bmp"), [System.Drawing.Imaging.ImageFormat]::Bmp)
+    $bmp.Dispose()
+}

@@ -47,7 +47,7 @@ de.SelectTasksLabel2=Beides ist empfohlen. Du kannst es später in den Einstellu
 de.WizardReady=Alles bereit
 de.ReadyLabel1=Ein Klick noch, dann ist dein Schutz aktiv.
 de.WizardInstalling=Installation läuft
-de.InstallingLabel=Dein Schutz wird eingerichtet …
+de.InstallingLabel=Dein Schutzschild wird aufgeladen …
 de.FinishedHeadingLabel=Fertig, du bist startklar!
 de.FinishedLabel=W Defender wurde installiert. Das Schild-Symbol neben der Uhr zeigt, dass die App läuft.
 
@@ -60,6 +60,8 @@ Type: files; Name: "{autoprograms}\Windows 11 Defender.lnk"
 Type: files; Name: "{autodesktop}\Windows 11 Defender.lnk"
 
 [Files]
+; Einzelbilder des Ladeschilds, werden nicht installiert
+Source: "assets\frames\*.bmp"; Flags: dontcopy
 ; ignoreversion: immer ersetzen
 Source: "dist\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
@@ -76,69 +78,43 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\Windows11Defender.exe"; Description: "W Defender jetzt starten"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// Ladering aus 40 Punkten mit Farbverlauf, Prozentzahl in der Mitte
-const
-  Dots = 40;
+// Ladeschild: je 2 Prozent ein Einzelbild mit steigender Welle
 var
-  Dot: array of TBitmapImage;
-  Percent, Step: TNewStaticText;
-  CenterX, CenterY: Integer;
+  Picture: TBitmapImage;
+  Step: TNewStaticText;
+  Shown, CenterX: Integer;
 
 procedure ShowProgress(Done: Integer);
 var
-  I, Red, Green, Blue: Integer;
+  Frame: Integer;
 begin
-  for I := 0 to Dots - 1 do
-  begin
-    Red := 139 - (105 * I) div Dots;
-    Green := 92 + (119 * I) div Dots;
-    Blue := 246 - (8 * I) div Dots;
-    if I * 100 < Done * Dots then
-      Dot[I].BackColor := (Blue shl 16) or (Green shl 8) or Red
-    else
-      Dot[I].BackColor := $4A3326;
-  end;
-  Percent.Caption := IntToStr(Done) + ' %';
-  Percent.Left := CenterX - Percent.Width div 2;
-  Percent.Top := CenterY - Percent.Height div 2;
+  Frame := Done div 2;
+  if Frame > 50 then Frame := 50;
+  if Frame = Shown then exit;
+  Shown := Frame;
+  Picture.Bitmap.LoadFromFile(ExpandConstant('{tmp}\f') + IntToStr(Frame) + '.bmp');
   if Done < 60 then Step.Caption := 'Programm wird kopiert'
   else if Done < 100 then Step.Caption := 'Verknüpfungen werden angelegt'
-  else Step.Caption := #$2714 + '  Schutz eingerichtet';
+  else Step.Caption := #$2714 + '  Schutzschild aktiv';
   Step.Left := CenterX - Step.Width div 2;
 end;
 
 procedure InitializeWizard;
-var
-  I, Radius, Size: Integer;
-  X, Y, Old: Extended;
 begin
+  ExtractTemporaryFiles('*.bmp');
   WizardForm.ProgressGauge.Visible := False;
   WizardForm.StatusLabel.Visible := False;
   WizardForm.FilenameLabel.Visible := False;
-  Radius := ScaleY(72);
-  Size := ScaleY(9);
   CenterX := WizardForm.ProgressGauge.Left + WizardForm.ProgressGauge.Width div 2;
-  CenterY := WizardForm.StatusLabel.Top + Radius + Size;
-  SetArrayLength(Dot, Dots);
-  X := 0;
-  Y := -1;
-  for I := 0 to Dots - 1 do
-  begin
-    Dot[I] := TBitmapImage.Create(WizardForm);
-    Dot[I].Parent := WizardForm.InstallingPage;
-    Dot[I].SetBounds(CenterX + Round(X * Radius) - Size div 2, CenterY + Round(Y * Radius) - Size div 2, Size, Size);
-    Old := X;
-    X := X * 0.987688 - Y * 0.156434;
-    Y := Old * 0.156434 + Y * 0.987688;
-  end;
-  Percent := TNewStaticText.Create(WizardForm);
-  Percent.Parent := WizardForm.InstallingPage;
-  Percent.Font.Size := 24;
-  Percent.Font.Style := [fsBold];
+  Picture := TBitmapImage.Create(WizardForm);
+  Picture.Parent := WizardForm.InstallingPage;
+  Picture.Stretch := True;
+  Picture.SetBounds(CenterX - ScaleY(84), WizardForm.StatusLabel.Top, ScaleY(168), ScaleY(192));
   Step := TNewStaticText.Create(WizardForm);
   Step.Parent := WizardForm.InstallingPage;
   Step.Font.Size := 11;
-  Step.Top := CenterY + Radius + ScaleY(20);
+  Step.Top := Picture.Top + Picture.Height + ScaleY(8);
+  Shown := -1;
   ShowProgress(0);
 end;
 
